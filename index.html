@@ -7,7 +7,7 @@
 <title>Home energy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0B0F1C; --card:#151B2E; --line:#262E48; --ink:#EEF1FA; --muted:#A9B3CF;
@@ -16,7 +16,7 @@
 }
 *{box-sizing:border-box;margin:0}
 html{font-size:clamp(14px,1.9vmin,21px);background:var(--bg);color:var(--ink);
-  font-family:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-family:Lato,Carlito,Calibri,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   -webkit-text-size-adjust:100%}
 body{min-height:100vh;background:var(--bg);font-variant-numeric:tabular-nums;overflow-x:hidden}
 button,input{font:inherit;color:inherit}
@@ -65,7 +65,7 @@ main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
 .when{color:var(--muted);font-size:1rem}
 .when strong{display:block;color:var(--ink);font-size:1.5rem;font-weight:600;letter-spacing:-.01em}
 .big{display:flex;align-items:baseline;gap:.5rem;line-height:.9;margin-top:.4rem}
-.big b{font-size:clamp(4rem,14vmin,10rem);font-weight:800;letter-spacing:-.045em}
+.big b{font-size:clamp(4rem,14vmin,10rem);font-weight:700;letter-spacing:-.02em}
 .big span{font-size:clamp(1.4rem,3.4vmin,2.4rem);font-weight:600;color:var(--muted)}
 .cost{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap;margin-top:.8rem}
 .cost b{font-size:clamp(2rem,5.4vmin,3.6rem);font-weight:600;letter-spacing:-.02em}
@@ -85,7 +85,7 @@ main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
 
 /* gas */
 .gasbig{display:flex;align-items:baseline;gap:.5rem}
-.gasbig b{font-size:clamp(2.4rem,7vmin,4.4rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.gasbig b{font-size:clamp(2.4rem,7vmin,4.4rem);font-weight:700;letter-spacing:-.02em;line-height:1}
 .gasbig span{color:var(--muted);font-size:1.1rem;font-weight:600}
 .gascost{color:var(--muted);font-size:.95rem;margin:.3rem 0 .6rem}
 .empty{color:var(--muted);font-size:1rem;line-height:1.4;max-width:36ch;margin:auto 0}
@@ -98,7 +98,7 @@ main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
 .sheet{position:fixed;inset:0;background:rgba(5,8,16,.78);display:grid;place-items:center;padding:1rem;z-index:20;overflow:auto}
 .sheet[hidden]{display:none}
 .panel{background:var(--card);border-radius:26px;padding:clamp(18px,3vmin,34px);width:min(560px,100%);display:grid;gap:.9rem}
-.panel h2{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
+.panel h2{font-size:1.6rem;font-weight:700;letter-spacing:-.02em}
 .panel p{color:var(--muted);font-size:.95rem;line-height:1.4}
 .panel label{display:grid;gap:.35rem;font-size:.9rem;color:var(--muted)}
 .panel input{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.8rem .9rem;font-size:1.05rem;color:var(--ink);width:100%}
@@ -121,7 +121,7 @@ main[hidden]{display:none}
 #viewToday{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"now verdict" "now hourly"}
 .now{grid-area:now;justify-content:space-between;gap:1rem}
 .verdict{grid-area:verdict}.hourly{grid-area:hourly}
-.bigclock{font-size:clamp(4rem,15vmin,10.5rem);font-weight:800;letter-spacing:-.05em;line-height:.9;white-space:nowrap}
+.bigclock{font-size:clamp(4rem,15vmin,10.5rem);font-weight:700;letter-spacing:-.02em;line-height:.9;white-space:nowrap}
 .bigclock .ap{font-size:.3em;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:.2em}
 .bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
 .sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
@@ -133,7 +133,7 @@ main[hidden]{display:none}
 .tile{background:var(--bg);border-radius:18px;padding:1rem 1.2rem;display:flex;flex-direction:column;justify-content:space-between;gap:.5rem}
 .tile.yes{box-shadow:inset 0 0 0 2px var(--rain)}
 .tile .k{color:var(--muted);font-size:.95rem}
-.tile .v{font-size:clamp(1.3rem,3.4vmin,2.2rem);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.tile .v{font-size:clamp(1.3rem,3.4vmin,2.2rem);font-weight:700;letter-spacing:-.01em;line-height:1.05}
 .art{flex:1;min-height:0;position:relative}
 .art svg{position:absolute;inset:0;width:100%;height:100%}
 .tile .s{color:var(--muted);font-size:1rem;line-height:1.3}
@@ -189,7 +189,7 @@ main[hidden]{display:none}
 .outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 .outside .o{display:grid;gap:.15rem;align-content:start}
 .outside .k{color:var(--muted);font-size:.9rem}
-.outside b{font-size:clamp(2rem,6vmin,3.6rem);font-weight:800;letter-spacing:-.03em;line-height:1}
+.outside b{font-size:clamp(2rem,6vmin,3.6rem);font-weight:700;letter-spacing:-.01em;line-height:1}
 .outside small{font-size:.4em;font-weight:600;color:var(--muted);margin-left:.15em;letter-spacing:0}
 .spark{width:100%;height:1.7rem;margin-top:.3rem}
 .nowtop{display:grid;gap:1.1rem}
@@ -214,6 +214,7 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
 .hint{color:var(--muted);font-size:.85rem;margin:-.3rem 0 .6rem}
 #fCoords{margin-bottom:.8rem;color:var(--muted)}#fCoords summary{cursor:pointer;padding:.3rem 0}
 img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4rem 0}
+.card.now .sun{color:rgba(238,241,250,.88)}
 </style>
 </head>
 <body>
@@ -964,7 +965,7 @@ function particles(st,P){
 function buildScene(st){
   const P=scenePal(st), rn=rngf(21), night=st.nw>.5, H=P.hills;
   const farH=hillPath(rn,500,34,230,97), midH=hillPath(rn,590,44,310,120), nearH=hillPath(rn,745,38,260,90);
-  const sx=1600*(.12+.76*st.sunT), sy=430-300*Math.sin(Math.PI*st.sunT);
+  const sx=1600*(.12+.76*st.sunT), sy=490-200*Math.sin(Math.PI*st.sunT);
   const vis={clear:1,partly:.9,cloudy:.3,fog:.25,drizzle:.12,rain:.05,snow:.18,storm:0}[st.wc];
   const mistOp=(.32+.45*P.g).toFixed(2), hg=(id,a,b)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
   let s=`<defs>${hg("sg",P.top,P.bot).replace('<stop offset="1"',`<stop offset=".55" stop-color="${P.mid}"/><stop offset="1"`)}
