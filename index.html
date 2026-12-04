@@ -215,6 +215,11 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
 #fCoords{margin-bottom:.8rem;color:var(--muted)}#fCoords summary{cursor:pointer;padding:.3rem 0}
 img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4rem 0}
 .card.now .sun{color:rgba(238,241,250,.88)}
+.glance .l.bins{gap:.7rem}.binicons{display:inline-flex;gap:.3rem;flex:none}svg.bin{width:1.6rem;height:1.85rem}.glance .l.bins.due{font-weight:700}
+#fBins{margin-bottom:.8rem;color:var(--muted)}#fBins summary{cursor:pointer;padding:.3rem 0}
+.brow{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:.5rem;margin:.5rem 0 .9rem}
+.brow input,.brow select{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;font:inherit;min-height:44px}
+.brow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -280,6 +285,12 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
         <label>Latitude<input id="fLat" inputmode="decimal" spellcheck="false" placeholder="54.99"></label>
         <label>Longitude<input id="fLon" inputmode="decimal" spellcheck="false" placeholder="-1.53"></label>
       </div>
+    </details>
+    <details id="fBins"><summary>Bin collections (optional)</summary>
+      <p class="hint">Add each bin once. Pick the collection day, how often, and the date of any one collection, past or future.</p>
+      <div id="binRows"></div>
+      <label>Moved or skipped dates<input id="fMoves" type="text" spellcheck="false" placeholder="2026-12-25>2026-12-27, 2027-01-01"></label>
+      <p class="hint">Write "from>to" for a moved collection, or just the date for a skipped one. Separate with commas.</p>
     </details>
     <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fFx" style="width:auto;margin:0"> Animated background (turn off for older tablets)</label>
     <div class="err" id="fErr" role="alert"></div>
@@ -826,6 +837,34 @@ function spark(vals,color){
   const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-3-(v-lo)/r*(h-6)).toFixed(1)}`).join(" ");
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
 }
+/* ---------- bin collections (rules entered once in settings) ---------- */
+const BIN_COL={grey:"#8E97A3",green:"#4F9A62",black:"#2B2F38",blue:"#4C7BD1",brown:"#8B5E3C",purple:"#8B5CC4",red:"#C65A5A",yellow:"#D9B13A"};
+const BIN_DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function loadBins(){ try{ const b=JSON.parse(localStorage.getItem(LS+"-bins")||"null"); return b&&Array.isArray(b.bins)?b:{bins:[],moves:""}; }catch(e){ return {bins:[],moves:""}; } }
+function saveBins(b){ binCfg=b; try{ localStorage.setItem(LS+"-bins",JSON.stringify(b)); }catch(e){} }
+let binCfg=loadBins();
+(function(){ const m=location.hash.match(/bins=([A-Za-z0-9_-]+)/); if(!m) return; try{ const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/"))))); if(j&&Array.isArray(j.bins)) saveBins(j); history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();
+const dayNum=k=>Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10))/86400000;
+function binMoves(){ const m={}; String(binCfg.moves||"").split(",").map(x=>x.trim()).filter(Boolean).forEach(x=>{ const [a,b]=x.split(">").map(y=>y.trim()); if(/^\d{4}-\d\d-\d\d$/.test(a)) m[a]=/^\d{4}-\d\d-\d\d$/.test(b||"")?b:null; }); return m; }
+function binDates(fromKey,days){
+  const mv=binMoves(), out=[];
+  for(let i=-7;i<=days;i++){ const k=addDays(fromKey,i), dow=new Date(k+"T12:00:00Z").getUTCDay();
+    binCfg.bins.forEach(b=>{ if(!b||!b.ref||b.dow!==dow) return; const wk=Math.round((dayNum(k)-dayNum(b.ref))/7); if(wk%(b.every||1)!==0) return;
+      const to=Object.prototype.hasOwnProperty.call(mv,k)?mv[k]:k; if(to&&to>=fromKey) out.push({key:to,bin:b}); }); }
+  return out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
+}
+function binSvg(b){ const bc=BIN_COL[b.c]||"#888", lc=BIN_COL[b.lid||b.c]||bc;
+  return `<svg class="bin" viewBox="0 0 24 28" aria-hidden="true"><path d="M5 8h14l-1.4 17a1.5 1.5 0 0 1-1.5 1.4H7.9A1.5 1.5 0 0 1 6.4 25z" fill="${bc}" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><rect x="3" y="3.5" width="18" height="5.5" rx="2" fill="${lc}" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><path d="M9 13v9M15 13v9" stroke="#000" stroke-opacity=".18" stroke-width="1.2" stroke-linecap="round"/></svg>`; }
+function binLine(){
+  if(!binCfg.bins.length) return "";
+  const ks=localKS(new Date()), today=ks.key, hour=ks.slot/2, list=binDates(today,28).filter(x=>x.key>today||(x.key===today&&hour<12));
+  if(!list.length) return "";
+  const key=list[0].key, items=list.filter(x=>x.key===key).map(x=>x.bin);
+  const label=key===today?"Today":key===addDays(today,1)?"Tomorrow":dName(key,{weekday:"short",day:"numeric",month:"short"});
+  const names=items.map(b=>b.n.toLowerCase()), txt=names.length>1?names.slice(0,-1).join(", ")+" and "+names[names.length-1]:names[0];
+  const due=key===today||key===addDays(today,1);
+  return `<div class="l bins${due?" due":""}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}: ${txt}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
+}
 function renderNow(){
   const el=$("nowCard"); if(!el) return;
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
@@ -843,6 +882,7 @@ function renderNow(){
       </div>`;
     } }
   const rn=rateNow(), h=view&&view.hero; let g="";
+  { const bl=binLine(); if(bl) g+=bl; }
   if(tom) g+=`<div class="l">${tom}</div>`;
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
@@ -1043,9 +1083,23 @@ async function refresh(){
 }
 
 /* ---------- setup sheet ---------- */
+function binRowsRender(){
+  const opt=(o,v)=>Object.keys(o).map(k=>`<option value="${k}"${k===v?" selected":""}>${o[k]}</option>`).join(""), cols={}; Object.keys(BIN_COL).forEach(k=>cols[k]=k[0].toUpperCase()+k.slice(1));
+  const days={}; BIN_DAYS.forEach((d,i)=>days[i]=d);
+  let h=""; for(let i=0;i<4;i++){ const b=binCfg.bins[i]||{};
+    h+=`<div class="brow"><label>Name<input data-f="n" placeholder="Grey bin" value="${(b.n||"").replace(/"/g,"&quot;")}"></label>
+    <label>Bin colour<select data-f="c">${opt(cols,b.c||"grey")}</select></label><label>Lid colour<select data-f="lid">${opt(cols,b.lid||b.c||"grey")}</select></label>
+    <label>Day<select data-f="dow">${opt(days,String(b.dow!=null?b.dow:5))}</select></label><label>How often<select data-f="every">${opt({1:"Every week",2:"Every 2 weeks"},String(b.every||1))}</select></label>
+    <label>A collection date<input data-f="ref" type="date" value="${b.ref||""}"></label></div>`; }
+  $("binRows").innerHTML=h; $("fMoves").value=binCfg.moves||""; $("fBins").open=false;
+}
+function binRowsRead(){
+  const bins=[...document.querySelectorAll("#binRows .brow")].map(r=>{ const g=f=>r.querySelector(`[data-f=${f}]`).value; return {n:g("n").trim(),c:g("c"),lid:g("lid"),dow:+g("dow"),every:+g("every"),ref:g("ref")}; }).filter(b=>b.n&&b.ref);
+  saveBins({bins,moves:$("fMoves").value.trim()}); renderNow();
+}
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  binRowsRender(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
@@ -1054,9 +1108,10 @@ $("form").onsubmit=async e=>{
   const key=$("fKey").value.trim()||(cfg&&cfg.key)||"", acct=$("fAcct").value.trim().toUpperCase();
   if(!key||!/^A-[0-9A-Z]+$/.test(acct)){ $("fErr").textContent="Enter your API key and an account number like A-1234ABCD."; return; }
   const sb=e.submitter; if(sb) sb.disabled=true; const ok=await setLoc(true); if(sb) sb.disabled=false; if(!ok) return;
+  binRowsRead();
   cfg={key,acct,mpan:$("fMpan").value.trim(),mprn:$("fMprn").value.trim(),demo:false}; saveCfg(cfg); data=null; closeSheet(); refresh();
 };
-$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
+$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; binRowsRead(); cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
 $("bForget").onclick=()=>{ saveCfg(null); cfg=null; data=null; lastOk=null; setStatus("load","Not connected"); $("hero").innerHTML=""; $("gas").innerHTML=""; showNote(""); openSheet(); };
 
 /* ---------- clock, dimming, resize ---------- */
