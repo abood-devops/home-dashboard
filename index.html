@@ -739,13 +739,13 @@ const addDays=(key,n)=>new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7)-1,+key.
 const pad2=n=>String(n).padStart(2,"0");
 
 function sampleWx(){
-  const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[],relative_humidity_2m:[]};
+  const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[],relative_humidity_2m:[],uv_index:[]};
   for(let d=0;d<4;d++) for(let hr=0;hr<24;hr++){
     o.time.push(`${addDays(ks.key,d)}T${pad2(hr)}:00`);
     const t=5+4*Math.sin((hr-9)/24*2*Math.PI), rain=d===0&&hr>=14&&hr<=16;
     o.temperature_2m.push(+t.toFixed(1)); o.apparent_temperature.push(+(t-3).toFixed(1));
     o.precipitation_probability.push(rain?80:(d===0&&hr>=12&&hr<14)?35:8); o.precipitation.push(rain?(hr===15?1.2:.4):0);
-    o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.wind_speed_10m.push(14); o.relative_humidity_2m.push(Math.round(78+12*Math.sin(hr/24*6.28))); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
+    o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.uv_index.push(OV.uv&&hr>=18&&hr<=22?+OV.uv:0); o.wind_speed_10m.push(14); o.relative_humidity_2m.push(Math.round(78+12*Math.sin(hr/24*6.28))); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
   }
   const days=[0,1,2,3].map(d=>addDays(ks.key,d));
   return { fetchedAt:new Date(), hourly:o,
@@ -757,7 +757,7 @@ async function fetchWx(){
   if(!loc) throw new Error("NOLOC");
   const u="https://api.open-meteo.com/v1/forecast?latitude="+loc.lat+"&longitude="+loc.lon
     +"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m"
-    +"&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
+    +"&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index"
     +"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
     +"&wind_speed_unit=mph&timezone=Europe%2FLondon&forecast_days=4";
   const r=await fetch(u); if(!r.ok) throw new Error("HTTP "+r.status);
@@ -815,8 +815,9 @@ function wxD(){
   const wetIdx=idx.filter(wet), peak=wetIdx.reduce((b,i)=>MM(i)>(b===null?-1:MM(b))?i:b,null);
   const maxP=Math.max(...idx.map(P)), peakP=idx.find(i=>P(i)===maxP);
   const feels=idx.map(i=>h.apparent_temperature[i]), fmin=Math.min(...feels), fmax=Math.max(...feels);
+  const uv=Math.max(0,...idx.map(i=>(h.uv_index&&h.uv_index[i])||0)), uvI=idx.find(i=>((h.uv_index&&h.uv_index[i])||0)===uv);
   const gust=Math.max(...idx.map(i=>h.wind_gusts_10m[i]||0)), gustI=idx.find(i=>(h.wind_gusts_10m[i]||0)===gust);
-  return { h, idx, P, MM, hh, endOf, wet, wins, peak, maxP, peakP, fmin, fmax, gust, gustI, n:idx.length };
+  return { h, idx, P, MM, hh, endOf, wet, wins, peak, maxP, peakP, fmin, fmax, gust, gustI, uv, uvI, n:idx.length };
 }
 function umbrella(d){
   const lab=w=>`${d.hh(w.a)}–${d.endOf(w.b)}`;
@@ -887,6 +888,8 @@ function renderVerdict(){
   const um=umbrella(d), w=wear(d,um), c=wx.current||{}, ks=localKS(new Date());
   const cur = c.temperature_2m!=null ? `${iconSvg(c.weather_code,isDay(d.h.time[d.idx[0]]))}${Math.round(c.temperature_2m)}° ${WX_TEXT(c.weather_code).toLowerCase()}, feels like ${Math.round(c.apparent_temperature)}°` : "";
   const windy = d.gust>=30 ? `Gusts up to ${Math.round(d.gust)} mph around ${d.hh(d.gustI)}${um.state==="Yes"?", so a hood beats a brolly":""}.` : "";
+  const uvr=Math.round(d.uv), uvl=uvr>=11?"extreme":uvr>=8?"very high":uvr>=6?"high":"moderate";
+  const uvLine = uvr>=3 ? `UV is ${uvl} (${uvr}) around ${d.hh(d.uvI)}. ${uvr>=8?"Wear sunscreen and seek shade at midday.":"Wear sunscreen."}` : "";
   const stale = wxErr ? "" : (wx.fetchedAt&&Date.now()-wx.fetchedAt>40*60*1000 ? `Forecast from ${hhmm(wx.fetchedAt)}.` : "");
   el.innerHTML=`
     <div class="head"><h2>Before you go</h2><span>${cur}</span></div>
@@ -894,7 +897,7 @@ function renderVerdict(){
       <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
       <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div><div class="s">${um.sub}</div></div>
     </div>
-    ${(windy||stale)?`<div class="wline">${windy} <em>${stale}</em></div>`:""}`;
+    ${(windy||uvLine||stale)?`<div class="wline">${uvLine} ${windy} <em>${stale}</em></div>`:""}`;
 }
 
 /* left card: clock, date, sun, energy glance */
@@ -1148,7 +1151,7 @@ function setView(v){
 }
 
 /* ---------- living background (original artwork, drawn in code) ---------- */
-const OV=Object.fromEntries((HASH.match(/\b[wtsmp]=\w+/g)||[]).map(x=>x.split("=")));
+const OV=Object.fromEntries((HASH.match(/\b(?:uv|[wtsmp])=\w+/g)||[]).map(x=>x.split("=")));
 const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 function loadFx(){ try{ return localStorage.getItem(LS+"-fx")!=="off"; }catch(e){ return true; } }
 let FXpref=loadFx(), FX=FXpref&&!RM, sceneSig="";
