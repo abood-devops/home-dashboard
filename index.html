@@ -195,6 +195,22 @@ main[hidden]{display:none}
 .nowtop{display:grid;gap:1.1rem}
 .outside .s{color:var(--muted);font-size:.9rem}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* minimal pass */
+.tabs,.brand,.meta{background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;padding:0}
+header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
+.tabs{gap:2rem}
+.tabs button{background:none!important;padding:.4rem .1rem;border-radius:0;border-bottom:2px solid transparent;color:rgba(233,237,250,.62);font-weight:500;font-size:1.05rem;letter-spacing:.01em}
+.tabs button[aria-selected=true]{background:none!important;color:#fff;border-bottom-color:#fff}
+.brand h1{font-weight:500}
+.status{color:rgba(233,237,250,.7)}
+.iconbtn{background:none!important;color:rgba(233,237,250,.7)}
+.tiles{gap:0}
+.tile{background:none;border-radius:0;padding:.4rem 1.4rem}
+.tile+.tile{border-left:1px solid rgba(255,255,255,.1)}
+.tile.yes{box-shadow:none}
+.tile .v{font-weight:700}
+.card,.pane{border-color:rgba(255,255,255,.05)}
 </style>
 </head>
 <body>
@@ -738,8 +754,7 @@ function umbrellaArt(state){
   if(state==="Yes") s+=`<g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 90l-4 12M32 100l-4 12M88 96l-4 12M104 88l-4 12M76 126l-4 12M24 128l-4 12M100 124l-4 12"/></g>`;
   if(state==="Maybe") s+=`<g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 92l-4 12M32 104l-4 12M24 130l-4 12"/></g>
     <circle cx="96" cy="124" r="19" fill="#0B0F1C" stroke="${blue}" stroke-width="4"/><text x="96" y="132" text-anchor="middle" font-size="24" font-weight="700" fill="${cream}" font-family="inherit">?</text>`;
-  if(no) s+=`<circle cx="60" cy="82" r="48" fill="none" stroke="#0B0F1C" stroke-width="17"/><circle cx="60" cy="82" r="48" fill="none" stroke="${red}" stroke-width="9"/>
-    <path d="M26 48L94 116" stroke="#0B0F1C" stroke-width="17" stroke-linecap="round"/><path d="M26 48L94 116" stroke="${red}" stroke-width="9" stroke-linecap="round"/>`;
+  if(no) s+=`<path d="M24 40L98 124" stroke="#0B0F1C" stroke-opacity=".55" stroke-width="12" stroke-linecap="round"/><path d="M24 40L98 124" stroke="#DCE2F5" stroke-opacity=".85" stroke-width="4.5" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
 }
 function renderVerdict(){
