@@ -191,6 +191,7 @@ main[hidden]{display:none}
 .pane{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
 .glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
 .outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.prayer .cres{width:15px;height:15px;vertical-align:-2px;margin-right:.5rem;opacity:.75}
 .prayer{padding:.75rem 1rem}
 .prayer .pn{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-size:1rem;margin-bottom:.55rem}
 .prayer .pn b{font-weight:700}.prayer .pn .m{color:var(--muted);font-size:.95rem}
@@ -1024,7 +1025,7 @@ function prayerPane(){
   const rel=when>=60?Math.floor(when/60)+"h "+(when%60?(when%60)+"m":""):when+" min";
   const nextT=tomorrow?prMins(addDays(today,1))[0]:list[ni];
   const items=PR_NAMES.map((n,i)=>`<div class="${!tomorrow&&list[i]<=now?"past":""}${!tomorrow&&i===ni?" nx":""}${tomorrow&&i===0?" nx":""}"><span>${n}</span><b>${prStr(list[i]).replace(/(am|pm)/,"<small>$1</small>")}</b></div>`).join("");
-  return `<div class="pane prayer" role="group" aria-label="Prayer times"><div class="pn"><span>Next: <b>${PR_NAMES[ni]}</b> ${prStr(nextT)}${tomorrow?" tomorrow":""}</span><span class="m">in ${rel.trim()}</span></div><div class="pr">${items}</div></div>`;
+  return `<div class="pane prayer" role="group" aria-label="Prayer times"><div class="pn"><span><svg class="cres" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg>Next: <b>${PR_NAMES[ni]}</b> ${prStr(nextT)}${tomorrow?" tomorrow":""}</span><span class="m">in ${rel.trim()}</span></div><div class="pr">${items}</div></div>`;
 }
 function prayerRender(){
   $("fPrOn").checked=!!prCfg.on; $("fPrMethod").value=String(prCfg.method); $("fPrSchool").value=String(prCfg.school);
