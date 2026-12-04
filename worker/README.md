@@ -21,5 +21,5 @@ In the Worker: Settings > Variables and Secrets, add:
 - `TUYA_ID` (text): Access ID from iot.tuya.com
 - `TUYA_SECRET` (Secret): Access Secret
 - `TUYA_DEVICE` (text): the thermostat's device ID
-Optional `TUYA_HOST` (default `https://openapi-weaueu.tuyaeu.com`, Western Europe; use https://openapi.tuyaeu.com for Central Europe).
+Optional `TUYA_HOST` (default `https://openapi.tuyaeu.com`, Western Europe; use https://openapi.tuyaeu.com for Central Europe).
 Then open `/thermo` on the Worker address to see the live readings.
