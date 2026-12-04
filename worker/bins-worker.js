@@ -109,8 +109,11 @@ async function tuya(env, path, token) {
 async function diagnose(env) {
   const out = {};
   for (const host of ["https://openapi.tuyaeu.com", "https://openapi-weaz.tuyaeu.com", "https://openapi.tuyaus.com", "https://openapi-ueaz.tuyaus.com", "https://openapi.tuyain.com"]) {
-    try { const r = await tuya({ ...env, TUYA_HOST: host }, "/v1.0/token?grant_type=1"); out[host] = "OK, token received"; }
-    catch (e) { out[host] = String(e.message || e).slice(0, 110); }
+    const e2 = { ...env, TUYA_HOST: host };
+    try { const tok = (await tuya(e2, "/v1.0/token?grant_type=1")).access_token;
+      try { const st = await tuya(e2, "/v1.0/devices/" + env.TUYA_DEVICE + "/status", tok); out[host] = "DEVICE OK: " + st.length + " readings"; }
+      catch (e) { out[host] = "token ok, device: " + String(e.message || e).slice(0, 90); }
+    } catch (e) { out[host] = "token: " + String(e.message || e).slice(0, 90); }
   }
   return out;
 }
