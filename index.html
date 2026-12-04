@@ -915,7 +915,7 @@ function buildScene(st){
     <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(({dawn:.5,dusk:.55,day:.16,night:.07})[st.phase]*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
   if(night&&["clear","partly"].includes(st.wc)){ const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; }
   if(!night) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${vis}"/>`;
-  else s+=`<circle cx="1180" cy="250" r="150" fill="url(#glow)" opacity="${(vis*.22).toFixed(2)}"/><circle cx="1180" cy="250" r="30" fill="#EEEADA" opacity="${vis}"/>`;
+  else s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22).toFixed(2)}"/><circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${vis}"/>`;
   const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
   for(let i=0;i<nc;i++){ const w=380+rc()*420, y=110+rc()*230, dur=170+rc()*170, dl=rc()*dur;
     s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-600,${y.toFixed(0)})" opacity="${st.wc==="partly"?.8:.95}">${cloudShape(w)}</g></g>`; }
