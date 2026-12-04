@@ -191,6 +191,18 @@ main[hidden]{display:none}
 .pane{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
 .glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
 .outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.prayer{padding:.75rem 1rem}
+.prayer .pn{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-size:1rem;margin-bottom:.55rem}
+.prayer .pn b{font-weight:700}.prayer .pn .m{color:var(--muted);font-size:.95rem}
+.prayer .pr{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem}
+.prayer .pr div{display:grid;gap:.1rem;padding:.35rem .2rem;border-radius:12px;text-align:center}
+.prayer .pr span{color:var(--muted);font-size:.8rem}
+.prayer .pr b{font-size:1.05rem;font-weight:700}.prayer .pr small{font-size:.7rem;font-weight:400;margin-left:1px;color:var(--muted)}
+.prayer .pr .past{opacity:.45}
+.prayer .pr .nx{background:rgba(242,178,92,.16);box-shadow:inset 0 0 0 1px rgba(242,178,92,.45)}
+.adjrow{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;margin:.4rem 0}
+.adjrow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
+.adjrow input{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .4rem;font:inherit;min-height:44px;text-align:center}
 .outside.o3{grid-template-columns:1fr 1fr 1fr;gap:.8rem}
 .outside .heat{color:var(--muted)}.outside .heat.on{color:#F2B25C;font-weight:700}
 .outside .o{display:grid;gap:.15rem;align-content:start}
@@ -315,6 +327,16 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
         <label>Latitude<input id="fLat" inputmode="decimal" spellcheck="false" placeholder="e.g. 51.50"></label>
         <label>Longitude<input id="fLon" inputmode="decimal" spellcheck="false" placeholder="e.g. -0.12"></label>
       </div>
+    </details>
+    <details id="fPrayer"><summary>Prayer times (optional)</summary>
+      <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fPrOn" style="width:auto;margin:0"> Show prayer times on the Today screen</label>
+      <div class="two">
+        <label>Calculation method<select id="fPrMethod"><option value="3">Muslim World League</option><option value="1">Karachi (UISK)</option><option value="15">Moonsighting Committee</option><option value="2">ISNA</option><option value="4">Umm al-Qura</option><option value="5">Egyptian</option></select></label>
+        <label>Asr time<select id="fPrSchool"><option value="0">Standard (earlier)</option><option value="1">Hanafi (later)</option></select></label>
+      </div>
+      <p class="hint" id="prCalc"></p>
+      <div class="adjrow" id="prAdj"><label>Fajr<input type="number" inputmode="numeric" step="1" min="-90" max="90" data-n="Fajr" placeholder="0"></label><label>Dhuhr<input type="number" inputmode="numeric" step="1" min="-90" max="90" data-n="Dhuhr" placeholder="0"></label><label>Asr<input type="number" inputmode="numeric" step="1" min="-90" max="90" data-n="Asr" placeholder="0"></label><label>Maghrib<input type="number" inputmode="numeric" step="1" min="-90" max="90" data-n="Maghrib" placeholder="0"></label><label>Isha<input type="number" inputmode="numeric" step="1" min="-90" max="90" data-n="Isha" placeholder="0"></label></div>
+      <p class="hint">Adjustment in minutes, for example 5 for five minutes later, or -3 for three minutes earlier.</p>
     </details>
     <details id="fBins"><summary>Bin collections (optional)</summary>
       <div id="binAuto" hidden>
@@ -936,6 +958,59 @@ function binLine(){
   const due=key===today||key===addDays(today,1);
   return `<div class="l bins${due?" due":""}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}: ${txt}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
 }
+/* ---------- prayer times (Aladhan, adjustable to match your mosque) ---------- */
+const PR_NAMES=["Fajr","Dhuhr","Asr","Maghrib","Isha"];
+function loadPr(){ try{ const p=JSON.parse(localStorage.getItem(LS+"-prayer")||"null"); if(p) return Object.assign({on:false,method:3,school:0,adj:{}},p); }catch(e){} return {on:false,method:3,school:0,adj:{}}; }
+let prCfg=loadPr(), prCache={};
+function savePr(){ try{ localStorage.setItem(LS+"-prayer",JSON.stringify(prCfg)); }catch(e){} }
+function prSig(){ return [prCfg.method,prCfg.school,loc?loc.lat:"",loc?loc.lon:""].join("|"); }
+function loadPrCache(){ try{ const c=JSON.parse(localStorage.getItem(LS+"-prayercache")||"null"); if(c&&c.sig===prSig()) prCache=c.days||{}; else prCache={}; }catch(e){ prCache={}; } }
+function savePrCache(){ try{ localStorage.setItem(LS+"-prayercache",JSON.stringify({sig:prSig(),days:prCache})); }catch(e){} }
+async function fetchPrayer(){
+  if(SAMPLE_WX){ const d={Fajr:"06:12",Dhuhr:"11:58",Asr:"13:35",Maghrib:"15:42",Isha:"17:30"}; const t=localKS(new Date()).key; prCache[t]=d; prCache[addDays(t,1)]=d; renderNow(); return; }
+  if(!prCfg.on||!loc) return;
+  loadPrCache();
+  const today=localKS(new Date()).key;
+  for(const k of Object.keys(prCache)) if(k<today) delete prCache[k];
+  for(const k of [today,addDays(today,1)]){
+    if(prCache[k]) continue;
+    const [y,m,d]=k.split("-");
+    try{
+      const r=await fetch(`https://api.aladhan.com/v1/timings/${d}-${m}-${y}?latitude=${loc.lat}&longitude=${loc.lon}&method=${prCfg.method}&school=${prCfg.school}&timezonestring=Europe/London`);
+      const j=await r.json(), t=j&&j.data&&j.data.timings; if(!t) continue;
+      const o={}; PR_NAMES.forEach(n=>{ const m2=/(\d{1,2}):(\d\d)/.exec(t[n]||""); if(m2) o[n]=pad2(+m2[1])+":"+m2[2]; });
+      if(Object.keys(o).length===5) prCache[k]=o;
+    }catch(e){}
+  }
+  savePrCache(); renderNow();
+}
+function prMins(day){ const c=prCache[day]; if(!c) return null; return PR_NAMES.map(n=>{ const m=/(\d+):(\d\d)/.exec(c[n]||""); return m?(+m[1]*60+ +m[2]+(+prCfg.adj[n]||0)):null; }); }
+const prStr=m=>t12(pad2(Math.floor(m/60)%24)+":"+pad2(m%60));
+function prayerPane(){
+  if(!(prCfg.on||SAMPLE_WX)||!loc&&!SAMPLE_WX) return "";
+  const ks=localKS(new Date()), today=ks.key, list=prMins(today); if(!list||list.some(v=>v==null)) return "";
+  const p={}; parts.formatToParts(new Date()).forEach(x=>p[x.type]=x.value); let hh=+p.hour; if(hh===24) hh=0;
+  const now=OV.m!=null?+OV.m:hh*60+ +p.minute;
+  let ni=list.findIndex(v=>v>now), tomorrow=false, when;
+  if(ni<0){ const t=prMins(addDays(today,1)); if(t&&t[0]!=null){ ni=0; tomorrow=true; when=t[0]+1440-now; } else return ""; } else when=list[ni]-now;
+  const rel=when>=60?Math.floor(when/60)+"h "+(when%60?(when%60)+"m":""):when+" min";
+  const nextT=tomorrow?prMins(addDays(today,1))[0]:list[ni];
+  const items=PR_NAMES.map((n,i)=>`<div class="${!tomorrow&&list[i]<=now?"past":""}${!tomorrow&&i===ni?" nx":""}${tomorrow&&i===0?" nx":""}"><span>${n}</span><b>${prStr(list[i]).replace(/(am|pm)/,"<small>$1</small>")}</b></div>`).join("");
+  return `<div class="pane prayer" role="group" aria-label="Prayer times"><div class="pn"><span>Next: <b>${PR_NAMES[ni]}</b> ${prStr(nextT)}${tomorrow?" tomorrow":""}</span><span class="m">in ${rel.trim()}</span></div><div class="pr">${items}</div></div>`;
+}
+function prayerRender(){
+  $("fPrOn").checked=!!prCfg.on; $("fPrMethod").value=String(prCfg.method); $("fPrSchool").value=String(prCfg.school);
+  document.querySelectorAll("#prAdj input").forEach(i=>i.value=prCfg.adj[i.dataset.n]||0);
+  loadPrCache(); const t=prCache[localKS(new Date()).key], el=$("prCalc");
+  el.textContent=t?"Calculated today: "+PR_NAMES.map(n=>n+" "+t[n]).join(", ")+". Add or subtract minutes so each prayer matches your mosque's timetable.":"Calculated times appear here after you save. Then add or subtract minutes so each prayer matches your mosque's timetable.";
+}
+function prayerRead(){
+  const prev=prSig()+"|"+prCfg.on;
+  prCfg.on=$("fPrOn").checked; prCfg.method=+$("fPrMethod").value; prCfg.school=+$("fPrSchool").value;
+  prCfg.adj={}; document.querySelectorAll("#prAdj input").forEach(i=>{ const v=Math.max(-90,Math.min(90,Math.round(+i.value||0))); prCfg.adj[i.dataset.n]=v; });
+  savePr(); if(prSig()+"|"+prCfg.on!==prev){ try{ localStorage.removeItem(LS+"-prayercache"); }catch(e){} prCache={}; }
+  fetchPrayer(); renderNow();
+}
 let thermo=null;
 async function fetchThermo(){
   if(SAMPLE_WX){ thermo={current:21.8,target:21,on:true,online:true,raw:{battery_percentage:79}}; renderNow(); return; }
@@ -973,7 +1048,7 @@ function renderNow(){
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   { const L=view&&view.latest; if(L) g+=`<div class="l"><span>${relLabel(L.key)==="Yesterday"?"Yesterday":dName(L.key,{weekday:"long"})}: ${kwhF(L.kwh)} kWh, ${gbp(L.totalP)}</span></div>`; }
   const cp=clockParts(n);
-  el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
+  el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
@@ -1245,7 +1320,7 @@ function binRowsRead(){
 }
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  binRowsRender(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  binRowsRender(); prayerRender(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
@@ -1254,10 +1329,10 @@ $("form").onsubmit=async e=>{
   const key=$("fKey").value.trim()||(cfg&&cfg.key)||"", acct=$("fAcct").value.trim().toUpperCase();
   if(!key||!/^A-[0-9A-Z]+$/.test(acct)){ $("fErr").textContent="Enter your API key and an account number like A-1234ABCD."; return; }
   const sb=e.submitter; if(sb) sb.disabled=true; const ok=await setLoc(true); if(sb) sb.disabled=false; if(!ok) return;
-  binRowsRead();
+  binRowsRead(); prayerRead();
   cfg={key,acct,mpan:$("fMpan").value.trim(),mprn:$("fMprn").value.trim(),demo:false}; saveCfg(cfg); data=null; closeSheet(); refresh();
 };
-$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; binRowsRead(); cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
+$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; binRowsRead(); prayerRead(); cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
 $("bForget").onclick=()=>{ saveCfg(null); cfg=null; data=null; lastOk=null; setStatus("load","Not connected"); $("hero").innerHTML=""; $("gas").innerHTML=""; showNote(""); openSheet(); };
 
 /* ---------- clock, dimming, resize ---------- */
@@ -1285,6 +1360,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) return;
 setInterval(refreshWx,15*60*1000);
 fetchBinCache(); setInterval(fetchBinCache,6*3600*1000);
 fetchThermo(); setInterval(fetchThermo,5*60*1000);
+fetchPrayer(); setInterval(fetchPrayer,3*3600*1000);
 $("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
 let lastTouch=Date.now();
 ["pointerdown","keydown"].forEach(e=>document.addEventListener(e,()=>{ lastTouch=Date.now(); }));
