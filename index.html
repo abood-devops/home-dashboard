@@ -55,6 +55,10 @@ main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.4rem}
 .head h2{font-size:1.1rem;font-weight:600}
 .head span{color:var(--muted);font-size:.9rem}
+.wnav{display:flex;align-items:center;gap:.5rem}.wnav em{font-style:normal;margin-right:.3rem}
+.wnav button{width:2.4rem;height:2.4rem;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:transparent;color:var(--ink);font-size:1.3rem;line-height:1}
+.wnav button:disabled{opacity:.3}
+.linkbtn{background:none;border:0;color:#8FB0FF;font:inherit;font-size:.9rem;padding:0 .3rem;margin-left:.4rem;text-decoration:underline;cursor:pointer}
 .chart{flex:1;min-height:0;position:relative}
 .plot,.plot svg{position:absolute;inset:0;width:100%;height:100%}
 .tip{position:absolute;pointer-events:none;background:#0B0F1C;border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;font-size:.85rem;line-height:1.35;white-space:nowrap;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.45)}
@@ -286,7 +290,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
     </section>
 
     <section class="card week" aria-label="Last seven days">
-      <div class="head"><h2>Last 7 days</h2><span>kWh above, cost below</span></div>
+      <div class="head"><h2 id="weekTitle">Last 7 days</h2><span class="wnav"><em>Tap a day</em><button type="button" id="wPrev" aria-label="Earlier days">‹</button><button type="button" id="wNext" aria-label="Later days">›</button></span></div>
       <div class="chart" id="weekChart"><div class="plot"></div><div class="tip" hidden></div></div>
     </section>
 
@@ -418,7 +422,7 @@ async function fetchData(){
   const el = pickPoint(acc,"electricity",cfg.mpan) || pickPoint(acc,"electricity");
   const gs = pickPoint(acc,"gas",cfg.mprn) || pickPoint(acc,"gas");
   if(!el) throw new Error("No active electricity meter on this account.");
-  const from=new Date(Date.now()-15*864e5).toISOString(), to=new Date().toISOString();
+  const from=new Date(Date.now()-31*864e5).toISOString(), to=new Date().toISOString();
   const q=`?period_from=${from}&period_to=${to}&page_size=1500&order_by=period`;
   const [eRes, eRates] = await Promise.all([
     apiAll(`/v1/electricity-meter-points/${el.id}/meters/${el.serial}/consumption/${q}`),
@@ -479,7 +483,7 @@ function buildGas(results, rates){
 function demoData(){
   let seed=7; const rnd=()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
   const e=[], g=[], now=new Date(), base=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
-  for(let k=10;k>=1;k--){
+  for(let k=30;k>=1;k--){
     const day=base-k*864e5, ev=rnd()>.35;
     for(let i=0;i<48;i++){
       const h=i/2; let v=.11+rnd()*.05;
@@ -495,15 +499,22 @@ function demoData(){
 }
 
 /* ---------- view model ---------- */
+let selKey=null, winOff=0;
 function compute(){
   const el=data.elec.days, comp=el.filter(d=>d.n>=44), pool=comp.length?comp:el;
-  const hero=pool[pool.length-1]||null, idx=hero?pool.indexOf(hero):-1;
+  const latest=pool[pool.length-1]||null;
+  let hero=selKey?pool.find(d=>d.key===selKey)||null:null; if(!hero){ hero=latest; selKey=null; }
+  const idx=hero?pool.indexOf(hero):-1;
+  const maxOff=Math.max(0,pool.length-7); winOff=Math.max(0,Math.min(winOff,maxOff));
+  const winEnd=Math.max(0,pool.length-1-winOff);
   const g=data.gas.days, gc=g.filter(d=>d.n>=44), gp=gc.length?gc:g;
-  view={ hero, prev:idx>0?pool[idx-1]:null, week:hero?pool.slice(Math.max(0,idx-6),idx+1):[], gas:gp[gp.length-1]||null, gweek:gp.slice(-7) };
+  view={ hero, latest, prev:idx>0?pool[idx-1]:null, week:hero?pool.slice(Math.max(0,winEnd-6),winEnd+1):[], canBack:winEnd-6>0, canFwd:winOff>0, gas:(hero&&gp.find(x=>x.key===hero.key))||gp[gp.length-1]||null, gweek:gp.slice(-7) };
 }
 function relLabel(key){
   const today=localKS(new Date()).key, yest=localKS(new Date(Date.now()-864e5)).key;
-  return key===today?"Today so far":key===yest?"Yesterday":"Latest full day";
+  if(key===today) return "Today so far"; if(key===yest) return "Yesterday";
+  if(selKey){ const n=Math.round((Date.parse(today+"T12:00:00Z")-Date.parse(key+"T12:00:00Z"))/864e5); return n+" days ago"; }
+  return "Latest full day";
 }
 
 /* ---------- render: hero + gas (HTML) ---------- */
@@ -522,7 +533,7 @@ function renderHero(){
   const insight = (h.nk>0&&h.dk>0&&h.energyP>0) ? `Day-rate use made up ${pct(h.dc/h.energyP)} of the energy cost${h.dk/tot>.5?", but only "+pct(h.dk/tot)+" of the kWh":""}.` : "";
   el.innerHTML=`
     <div>
-      <div class="when">Electricity, ${relLabel(h.key).toLowerCase()}<strong>${dName(h.key,{weekday:"long",day:"numeric",month:"long"})}</strong></div>
+      <div class="when">Electricity, ${relLabel(h.key).toLowerCase()}${selKey?` <button type="button" class="linkbtn" id="backLatest">Back to latest</button>`:""}<strong>${dName(h.key,{weekday:"long",day:"numeric",month:"long"})}</strong></div>
       <div class="big"><b>${kwhF(h.kwh)}</b><span>kWh</span></div>
       <div class="cost"><b>${gbp(h.totalP)}</b><span>includes ${gbp(h.standP)} standing charge</span></div>
       ${delta?`<div class="delta">${delta}</div>`:""}
@@ -534,6 +545,7 @@ function renderHero(){
       <div class="rows">${rows.join("")}</div>
       ${insight?`<p class="insight">${insight}</p>`:""}
     </div>`;
+  const bk=$("backLatest"); if(bk) bk.onclick=()=>{ selKey=null; winOff=0; compute(); renderHero(); renderGas(); draw(); };
 }
 function renderGas(){
   const g=view.gas, el=$("gas");
@@ -602,17 +614,22 @@ function drawWeek(){
   const off=7-days.length; // keep newest on the right
   let g=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="${COL.line}" stroke-width="1.5"/>`, hits="", rows="";
   days.forEach((d,k)=>{
-    const cx=m.l+(off+k+.5)*slot, x=cx-bw/2, hn=(d.nk/top)*ih, hd=(d.dk/top)*ih, last=k===days.length-1;
+    const cx=m.l+(off+k+.5)*slot, x=cx-bw/2, hn=(d.nk/top)*ih, hd=(d.dk/top)*ih, last=view.hero&&d.key===view.hero.key;
+    g+=`<g opacity="${last?1:.55}">`;
     if(hn>0&&hd>0){ g+=`<rect x="${x}" y="${y(0)-hn}" width="${bw}" height="${hn}" fill="${COL.night}" rx="0"/>`; g+=`<path d="${roundTop(x,y(0)-hn-hd,bw,Math.max(hd-2,1),4)}" fill="${COL.day}"/>`; }
     else if(hn>0) g+=`<path d="${roundTop(x,y(0)-hn,bw,hn,4)}" fill="${COL.night}"/>`;
     else if(hd>0) g+=`<path d="${roundTop(x,y(0)-hd,bw,hd,4)}" fill="${COL.day}"/>`;
+    g+=`</g>`;
+    if(last) g+=`<rect x="${m.l+(off+k)*slot+4}" y="${m.t-14}" width="${slot-8}" height="${H-m.t+8}" rx="10" fill="#fff" opacity=".06"/>`;
     g+=T(cx,y(d.kwh)-7,kwhF(d.kwh),{fill:last?COL.ink:COL.muted,size:12,w:last?600:400,a:"middle"});
     g+=T(cx,H-26,dName(d.key,{weekday:"short"}),{fill:last?COL.ink:COL.muted,size:13,w:last?600:400,a:"middle"});
     g+=T(cx,H-8,gbp(d.totalP),{fill:COL.ink,size:13,w:600,a:"middle"});
     hits+=`<rect data-i="${k}" x="${m.l+(off+k)*slot}" y="0" width="${slot}" height="${H}" fill="transparent"/>`;
     rows+=`<tr><td>${dName(d.key,{weekday:"long"})}</td><td>${d.kwh.toFixed(1)} kWh</td><td>${gbp(d.totalP)}</td></tr>`;
   });
-  put(wrap,W,H,g,hits,{label:"Electricity used and cost over the last seven days",rows});
+  { const t=$("weekTitle"); if(t) t.textContent=winOff===0?"Last 7 days":dName(days[0].key,{day:"numeric",month:"short"})+" to "+dName(days[days.length-1].key,{day:"numeric",month:"short"});
+    const pv=$("wPrev"), nx=$("wNext"); if(pv) pv.disabled=!view.canBack; if(nx) nx.disabled=!view.canFwd; }
+  put(wrap,W,H,g,hits,{label:"Electricity used and cost over seven days. Tap a day to see its breakdown.",rows});
   wrap._geo={m,slot,off};
 }
 
@@ -954,7 +971,7 @@ function renderNow(){
   const rn=rateNow(), h=view&&view.hero; let g="";
   { const bl=binLine(); if(bl) g+=bl; }
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
-  if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
+  { const L=view&&view.latest; if(L) g+=`<div class="l"><span>${relLabel(L.key)==="Yesterday"?"Yesterday":dName(L.key,{weekday:"long"})}: ${kwhF(L.kwh)} kWh, ${gbp(L.totalP)}</span></div>`; }
   const cp=clockParts(n);
   el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
@@ -1255,6 +1272,10 @@ function tick(){
 let lastMinute="";
 setInterval(tick,15000);
 ["dayChart","weekChart"].forEach(id=>bindTip($(id)));
+$("weekChart").addEventListener("click",e=>{ const t=e.target.closest("[data-i]"); if(!t) return; const d=view.week[+t.dataset.i]; if(!d) return;
+  selKey=(view.latest&&d.key===view.latest.key)?null:d.key; compute(); renderHero(); renderGas(); draw(); });
+$("wPrev").onclick=()=>{ winOff+=7; compute(); draw(); };
+$("wNext").onclick=()=>{ winOff=Math.max(0,winOff-7); compute(); draw(); };
 let rt; new ResizeObserver(()=>{ clearTimeout(rt); rt=setTimeout(draw,80); }).observe(document.body);
 window.addEventListener("orientationchange",()=>setTimeout(draw,250));
 setInterval(()=>{ if(cfg) refresh(); },30*60*1000);
