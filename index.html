@@ -331,7 +331,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
     <details id="fPrayer"><summary>Prayer times (optional)</summary>
       <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fPrOn" style="width:auto;margin:0"> Show prayer times on the Today screen</label>
       <div class="two">
-        <label>Calculation method<select id="fPrMethod"><option value="3">Muslim World League</option><option value="1">Karachi (UISK)</option><option value="15">Moonsighting Committee</option><option value="2">ISNA</option><option value="4">Umm al-Qura</option><option value="5">Egyptian</option></select></label>
+        <label>Calculation method<select id="fPrMethod"><option value="ncm">Newcastle Central Mosque</option><option value="3">Muslim World League</option><option value="1">Karachi (UISK)</option><option value="15">Moonsighting Committee</option><option value="2">ISNA</option><option value="4">Umm al-Qura</option><option value="5">Egyptian</option></select></label>
         <label>Asr time<select id="fPrSchool"><option value="0">Standard (earlier)</option><option value="1">Hanafi (later)</option></select></label>
       </div>
       <p class="hint" id="prCalc"></p>
@@ -958,9 +958,36 @@ function binLine(){
   const due=key===today||key===addDays(today,1);
   return `<div class="l bins${due?" due":""}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}: ${txt}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
 }
-/* ---------- prayer times (Aladhan, adjustable to match your mosque) ---------- */
+/* ---------- prayer times (Newcastle Central Mosque timetable model, or Aladhan) ---------- */
+const NCM=[[32,-1.7,4.42,1.36,3.26,99,91],[46,-3.08,3.64,0.28,3.14,96,87],[59,-3.37,3.29,0.46,2.73,95,84],[60,-2.97,3.22,-0.37,2.23,95,84],[69,-2.83,3.94,-0.44,2.42,95,81],[78,-3.02,3.14,0.06,2.74,93,79],[121,-2.14,4.22,0.54,2.71,106,68],[135,-1.15,4.06,0.46,1.94,111,69],[151,-0.8,3.28,1.24,1.61,116,75],[152,-0.74,3.93,1.1,2.06,116,75],[166,-0.82,2.82,1.5,1.69,120,80],[181,0.51,1.03,1.27,0.6,121,80],[244,0.87,-2.56,0.16,-1.34,101,75],[258,1.14,-1.79,0.18,-1.95,97,78],[273,1.32,-2.0,0.66,-2.28,95,82],[274,1.44,-1.44,1.0,-1.39,96,82],[288,1.34,-1.47,0.93,-1.97,97,86],[298,1.15,-1.08,0.53,-1.94,98,88],[305,0.7,-0.88,0.91,-2.21,98,90],[319,0.89,-0.55,0.67,-1.28,100,93],[334,0.04,0.15,0.59,-1.39,102,96],[335,0.41,0.07,0.24,-0.8,102,97],[349,-0.65,0.56,0.46,0.44,102,101],[365,-0.29,2.44,1.08,0.52,103,100]];
+function ncmSolar(doy){
+  const g=2*Math.PI/365*(doy-1), R=Math.PI/180;
+  const eqt=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  const dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  return {noon:720+4*1.6178-eqt,dec};
+}
+function ncmCorr(doy){
+  const A=NCM.slice(); const first=A[0], last=A[A.length-1];
+  const pts=[[last[0]-365].concat(last.slice(1))].concat(A,[[first[0]+365].concat(first.slice(1))]);
+  for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1]; if(doy>=a[0]&&doy<=b[0]){ const f=b[0]===a[0]?0:(doy-a[0])/(b[0]-a[0]); return a.slice(1).map((v,k)=>v+(b[k+1]-v)*f); } }
+  return last.slice(1);
+}
+/* minutes since local midnight for Fajr,Dhuhr,Asr,Maghrib,Isha; y,m,d local date; dst minutes offset */
+function ncmTimes(y,m,d,dst){
+  const doy=Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5), lat=54.9783*Math.PI/180;
+  const s=ncmSolar(doy), c=ncmCorr(doy), R=Math.PI/180;
+  const H=alt=>{ const x=(Math.sin(alt*R)-Math.sin(lat)*Math.sin(s.dec))/(Math.cos(lat)*Math.cos(s.dec)); return Math.abs(x)>1?null:Math.acos(x)/R*4; };
+  const z=Math.abs(lat-s.dec), asrAlt=Math.atan(1/(1+Math.tan(z)))/R;
+  const hs=H(-0.833), ha=H(asrAlt);
+  const rise=s.noon-hs, set=s.noon+hs;
+  const shur=rise+c[0], mag=set+c[1], duhr=s.noon+c[2], asr=s.noon+ha+c[3];
+  return [shur-c[4], duhr, asr, mag, mag+c[5]].map(v=>Math.round(v+dst));
+}
+
+function ukDst(y,m,d){ const last=mo=>{ const t=new Date(Date.UTC(y,mo,31)); return 31-t.getUTCDay(); }; const t=Date.UTC(y,m-1,d); return (t>=Date.UTC(y,2,last(2))&&t<Date.UTC(y,9,last(9)))?60:0; }
+
 const PR_NAMES=["Fajr","Dhuhr","Asr","Maghrib","Isha"];
-function loadPr(){ try{ const p=JSON.parse(localStorage.getItem(LS+"-prayer")||"null"); if(p) return Object.assign({on:false,method:3,school:0,adj:{}},p); }catch(e){} return {on:false,method:3,school:0,adj:{}}; }
+function loadPr(){ try{ const p=JSON.parse(localStorage.getItem(LS+"-prayer")||"null"); if(p) return Object.assign({on:false,method:"ncm",school:0,adj:{}},p); }catch(e){} return {on:false,method:"ncm",school:0,adj:{}}; }
 let prCfg=loadPr(), prCache={};
 function savePr(){ try{ localStorage.setItem(LS+"-prayer",JSON.stringify(prCfg)); }catch(e){} }
 function prSig(){ return [prCfg.method,prCfg.school,loc?loc.lat:"",loc?loc.lon:""].join("|"); }
@@ -968,6 +995,7 @@ function loadPrCache(){ try{ const c=JSON.parse(localStorage.getItem(LS+"-prayer
 function savePrCache(){ try{ localStorage.setItem(LS+"-prayercache",JSON.stringify({sig:prSig(),days:prCache})); }catch(e){} }
 async function fetchPrayer(){
   if(SAMPLE_WX){ const d={Fajr:"06:12",Dhuhr:"11:58",Asr:"13:35",Maghrib:"15:42",Isha:"17:30"}; const t=localKS(new Date()).key; prCache[t]=d; prCache[addDays(t,1)]=d; renderNow(); return; }
+  if(prCfg.method==="ncm"){ if(!prCfg.on) return; const t0=localKS(new Date()).key; prCache={}; for(const k of [t0,addDays(t0,1)]){ const [y,m,d]=k.split("-").map(Number), r=ncmTimes(y,m,d,ukDst(y,m,d)); const o={}; PR_NAMES.forEach((n,i)=>o[n]=pad2(Math.floor(r[i]/60))+":"+pad2(r[i]%60)); prCache[k]=o; } renderNow(); return; }
   if(!prCfg.on||!loc) return;
   loadPrCache();
   const today=localKS(new Date()).key;
@@ -987,7 +1015,7 @@ async function fetchPrayer(){
 function prMins(day){ const c=prCache[day]; if(!c) return null; return PR_NAMES.map(n=>{ const m=/(\d+):(\d\d)/.exec(c[n]||""); return m?(+m[1]*60+ +m[2]+(+prCfg.adj[n]||0)):null; }); }
 const prStr=m=>t12(pad2(Math.floor(m/60)%24)+":"+pad2(m%60));
 function prayerPane(){
-  if(!(prCfg.on||SAMPLE_WX)||!loc&&!SAMPLE_WX) return "";
+  if(!(prCfg.on||SAMPLE_WX)||!loc&&!SAMPLE_WX&&prCfg.method!=="ncm") return "";
   const ks=localKS(new Date()), today=ks.key, list=prMins(today); if(!list||list.some(v=>v==null)) return "";
   const p={}; parts.formatToParts(new Date()).forEach(x=>p[x.type]=x.value); let hh=+p.hour; if(hh===24) hh=0;
   const now=OV.m!=null?+OV.m:hh*60+ +p.minute;
@@ -1002,11 +1030,11 @@ function prayerRender(){
   $("fPrOn").checked=!!prCfg.on; $("fPrMethod").value=String(prCfg.method); $("fPrSchool").value=String(prCfg.school);
   document.querySelectorAll("#prAdj input").forEach(i=>i.value=prCfg.adj[i.dataset.n]||0);
   loadPrCache(); const t=prCache[localKS(new Date()).key], el=$("prCalc");
-  el.textContent=t?"Calculated today: "+PR_NAMES.map(n=>n+" "+t[n]).join(", ")+". Add or subtract minutes so each prayer matches your mosque's timetable.":"Calculated times appear here after you save. Then add or subtract minutes so each prayer matches your mosque's timetable.";
+  el.textContent=prCfg.method==="ncm"?"Times follow the Newcastle Central Mosque timetable (start times, within a minute or two). Use the boxes below only if you notice a difference.":t?"Calculated today: "+PR_NAMES.map(n=>n+" "+t[n]).join(", ")+". Add or subtract minutes so each prayer matches your mosque's timetable.":"Calculated times appear here after you save. Then add or subtract minutes so each prayer matches your mosque's timetable.";
 }
 function prayerRead(){
   const prev=prSig()+"|"+prCfg.on;
-  prCfg.on=$("fPrOn").checked; prCfg.method=+$("fPrMethod").value; prCfg.school=+$("fPrSchool").value;
+  prCfg.on=$("fPrOn").checked; prCfg.method=$("fPrMethod").value==="ncm"?"ncm":+$("fPrMethod").value; prCfg.school=+$("fPrSchool").value;
   prCfg.adj={}; document.querySelectorAll("#prAdj input").forEach(i=>{ const v=Math.max(-90,Math.min(90,Math.round(+i.value||0))); prCfg.adj[i.dataset.n]=v; });
   savePr(); if(prSig()+"|"+prCfg.on!==prev){ try{ localStorage.removeItem(LS+"-prayercache"); }catch(e){} prCache={}; }
   fetchPrayer(); renderNow();
