@@ -211,6 +211,8 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
 .tile.yes{box-shadow:none}
 .tile .v{font-weight:700}
 .card,.pane{border-color:rgba(255,255,255,.05)}
+.hint{color:var(--muted);font-size:.85rem;margin:-.3rem 0 .6rem}
+#fCoords{margin-bottom:.8rem;color:var(--muted)}#fCoords summary{cursor:pointer;padding:.3rem 0}
 </style>
 </head>
 <body>
@@ -269,10 +271,14 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
       <label>Electricity MPAN (optional)<input id="fMpan" inputmode="numeric" spellcheck="false"></label>
       <label>Gas MPRN (optional)<input id="fMprn" inputmode="numeric" spellcheck="false"></label>
     </div>
-    <div class="two">
-      <label>Weather latitude<input id="fLat" inputmode="decimal" spellcheck="false"></label>
-      <label>Weather longitude<input id="fLon" inputmode="decimal" spellcheck="false"></label>
-    </div>
+    <label>Postcode<input id="fPost" type="text" autocomplete="postal-code" spellcheck="false" placeholder="NE28 6AB"></label>
+    <p class="hint">Used for your weather, sunrise and sunset. It is looked up once on postcodes.io and only the nearby area is kept on this device.</p>
+    <details id="fCoords"><summary>Enter coordinates instead</summary>
+      <div class="two">
+        <label>Latitude<input id="fLat" inputmode="decimal" spellcheck="false" placeholder="54.99"></label>
+        <label>Longitude<input id="fLon" inputmode="decimal" spellcheck="false" placeholder="-1.53"></label>
+      </div>
+    </details>
     <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fFx" style="width:auto;margin:0"> Animated background (turn off for older tablets)</label>
     <div class="err" id="fErr" role="alert"></div>
     <div class="btns">
@@ -611,16 +617,31 @@ document.addEventListener("pointerdown",e=>{ if(!e.target.closest(".chart")) hid
 /* ---------- weather (Open-Meteo, no key needed) ---------- */
 const HASH = location.hash;
 const SAMPLE_WX = HASH.includes("sample");
-const DEFAULT_LOC = { lat:54.99, lon:-1.53 };   // Wallsend; change in settings
 let wx=null, wxErr="", viewName="today";
-function loadLoc(){ try{ const l=JSON.parse(localStorage.getItem(LS+"-loc")||"null"); return l&&isFinite(l.lat)&&isFinite(l.lon)?l:DEFAULT_LOC; }catch(e){ return DEFAULT_LOC; } }
+function loadLoc(){ try{ const l=JSON.parse(localStorage.getItem(LS+"-loc")||"null"); return l&&isFinite(l.lat)&&isFinite(l.lon)?l:null; }catch(e){ return null; } }
 let loc = loadLoc();
-function setLoc(){
-  const lat=parseFloat($("fLat").value), lon=parseFloat($("fLon").value);
-  if(!(lat>=-90&&lat<=90&&lon>=-180&&lon<=180)){ $("fErr").textContent="Enter the weather location as decimal latitude and longitude, like 54.99 and -1.53."; return false; }
-  const changed=lat!==loc.lat||lon!==loc.lon; loc={lat,lon};
-  try{ localStorage.setItem(LS+"-loc",JSON.stringify(loc)); }catch(e){}
-  if(changed){ wx=null; refreshWx(); }
+const PC_RE=/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/;
+const r2=v=>Math.round(v*100)/100;
+async function setLoc(required){
+  const pc=$("fPost").value.trim().toUpperCase(), la=$("fLat").value.trim(), lo=$("fLon").value.trim(), err=m=>{ $("fErr").textContent=m; return false; };
+  let n=null;
+  if(la||lo){
+    const lat=parseFloat(la), lon=parseFloat(lo);
+    if(!(lat>=-90&&lat<=90&&lon>=-180&&lon<=180)) return err("Enter latitude and longitude as decimals, like 54.99 and -1.53.");
+    n={lat:r2(lat),lon:r2(lon),pc:""};
+  } else if(pc){
+    if(!PC_RE.test(pc)) return err("That doesn't look like a UK postcode. Try something like NE28 6AB.");
+    if(loc&&loc.pc===pc) n=loc;
+    else{
+      try{
+        const r=await fetch("https://api.postcodes.io/postcodes/"+encodeURIComponent(pc.replace(/\s/g,"")));
+        if(r.status===404) return err("We couldn't find that postcode. Check it and try again.");
+        if(!r.ok) throw new Error("HTTP "+r.status);
+        const j=await r.json(); n={lat:r2(j.result.latitude),lon:r2(j.result.longitude),pc};
+      }catch(e){ $("fCoords").open=true; return err("Couldn't look up the postcode. Check the connection and try again, or enter coordinates instead."); }
+    }
+  } else if(required&&!loc) return err("Enter your postcode so we can show your weather.");
+  if(n){ const changed=!loc||n.lat!==loc.lat||n.lon!==loc.lon; loc=n; try{ localStorage.setItem(LS+"-loc",JSON.stringify(loc)); }catch(e){} if(changed){ wx=null; refreshWx(); } }
   FXpref=$("fFx").checked; try{ localStorage.setItem(LS+"-fx",FXpref?"on":"off"); }catch(e){}
   FX=FXpref&&!RM; document.body.classList.toggle("lite",!FX); updateScene(true);
   return true;
@@ -644,6 +665,7 @@ function sampleWx(){
 }
 async function fetchWx(){
   if(SAMPLE_WX){ wx=sampleWx(); return; }
+  if(!loc) throw new Error("NOLOC");
   const u="https://api.open-meteo.com/v1/forecast?latitude="+loc.lat+"&longitude="+loc.lon
     +"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m"
     +"&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
@@ -654,7 +676,7 @@ async function fetchWx(){
 }
 async function refreshWx(){
   try{ await fetchWx(); wxErr=""; }
-  catch(e){ console.error(e); wxErr = wx ? "" : "Couldn't load the forecast. Check the internet connection. It will try again shortly."; }
+  catch(e){ console.error(e); wxErr = e.message==="NOLOC" ? "Add your postcode in settings to see the weather." : wx ? "" : "Couldn't load the forecast. Check the internet connection. It will try again shortly."; }
   renderNow(); renderVerdict(); drawHour(); updateScene();
 }
 const WX_TEXT=c=>c===0?"Clear":c===1?"Mostly clear":c===2?"Partly cloudy":c===3?"Cloudy":(c===45||c===48)?"Fog":(c>=51&&c<=55)?"Drizzle":(c===56||c===57)?"Freezing drizzle":c===61?"Light rain":c===63?"Rain":c===65?"Heavy rain":(c===66||c===67)?"Freezing rain":c===71?"Light snow":c===73?"Snow":c===75?"Heavy snow":c===77?"Snow grains":c===80?"Light showers":c===81?"Showers":c===82?"Heavy showers":(c===85||c===86)?"Snow showers":c===95?"Thunderstorm":c>=96?"Thunderstorm with hail":"Unsettled";
@@ -1000,18 +1022,18 @@ async function refresh(){
 /* ---------- setup sheet ---------- */
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  $("fFx").checked=FXpref; $("fLat").value=loc.lat; $("fLon").value=loc.lon; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
-$("form").onsubmit=e=>{
+$("form").onsubmit=async e=>{
   e.preventDefault();
   const key=$("fKey").value.trim()||(cfg&&cfg.key)||"", acct=$("fAcct").value.trim().toUpperCase();
   if(!key||!/^A-[0-9A-Z]+$/.test(acct)){ $("fErr").textContent="Enter your API key and an account number like A-1234ABCD."; return; }
-  if(!setLoc()) return;
+  const sb=e.submitter; if(sb) sb.disabled=true; const ok=await setLoc(true); if(sb) sb.disabled=false; if(!ok) return;
   cfg={key,acct,mpan:$("fMpan").value.trim(),mprn:$("fMprn").value.trim(),demo:false}; saveCfg(cfg); data=null; closeSheet(); refresh();
 };
-$("bDemo").onclick=()=>{ if(!setLoc()) return; cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
+$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
 $("bForget").onclick=()=>{ saveCfg(null); cfg=null; data=null; lastOk=null; setStatus("load","Not connected"); $("hero").innerHTML=""; $("gas").innerHTML=""; showNote(""); openSheet(); };
 
 /* ---------- clock, dimming, resize ---------- */
