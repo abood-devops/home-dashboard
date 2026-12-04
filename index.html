@@ -126,6 +126,7 @@ main[hidden]{display:none}
 .now{grid-area:now;justify-content:space-between;gap:1rem}
 .verdict{grid-area:verdict}.hourly{grid-area:hourly}
 .bigclock{font-size:clamp(4rem,15vmin,10.5rem);font-weight:700;letter-spacing:-.02em;line-height:.9;white-space:nowrap}
+.bigclock .aclock{width:.42em;height:.42em;margin-left:.3em;vertical-align:.18em;color:var(--ink,#fff);opacity:.85}
 .bigclock .ap{font-size:.3em;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:.2em}
 .bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
 .sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
@@ -1090,6 +1091,11 @@ function insideCol(){
   const sub=t.online===false?"":("Set to "+Math.round(t.target*2)/2+"°")+(low?" · battery "+bat+"%":"");
   return `<div class="o"><span class="k">Inside</span><b>${t.current.toFixed(1)}<small>°C</small></b><span class="s heat${st==="Heating on"?" on":""}">${st}</span><span class="s">${sub}</span></div>`;
 }
+function analog(n){
+  const mm=n.getMinutes(), hh=(n.getHours()%12)+mm/60, ss=n.getSeconds();
+  let ticks=""; for(let i=0;i<12;i++){ const a=i*30*Math.PI/180, r1=i%3?19:17.5; ticks+=`<line x1="${(24+Math.sin(a)*r1).toFixed(1)}" y1="${(24-Math.cos(a)*r1).toFixed(1)}" x2="${(24+Math.sin(a)*21).toFixed(1)}" y2="${(24-Math.cos(a)*21).toFixed(1)}" stroke="currentColor" stroke-opacity="${i%3?.35:.7}" stroke-width="${i%3?1:1.6}" stroke-linecap="round"/>`; }
+  return `<svg class="aclock" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" fill="rgba(13,18,34,.3)" stroke="currentColor" stroke-opacity=".3" stroke-width="1.2"/>${ticks}<g stroke="currentColor" stroke-linecap="round"><line x1="24" y1="24" x2="24" y2="12.5" stroke-width="2.6" transform="rotate(${(hh*30).toFixed(1)} 24 24)"/><line x1="24" y1="24" x2="24" y2="7" stroke-width="1.8" transform="rotate(${(mm*6+ss/10).toFixed(1)} 24 24)"/></g><circle cx="24" cy="24" r="1.8" fill="currentColor"/></svg>`;
+}
 function renderNow(){
   const el=$("nowCard"); if(!el) return;
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
@@ -1112,7 +1118,7 @@ function renderNow(){
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   { const L=view&&view.latest; if(L) g+=`<div class="l"><span>${relLabel(L.key)==="Yesterday"?"Yesterday":dName(L.key,{weekday:"long"})}: ${kwhF(L.kwh)} kWh, ${gbp(L.totalP)}</span></div>`; }
   const cp=clockParts(n);
-  el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
+  el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span>${analog(n)}</div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
