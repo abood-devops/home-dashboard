@@ -767,7 +767,7 @@ function wearArt(kind){
   if(kind==="winter"||kind==="rain"){
     s+=`<path d="M38 40Q34 9 60 8Q86 9 82 40Q60 52 38 40Z" fill="${c2}"/><path d="M44 38Q42 17 60 16Q78 17 76 38Q60 46 44 38Z" fill="#000" opacity=".28"/>`;
     if(kind==="winter") s+=`<path d="M38 40Q34 9 60 8Q86 9 82 40" stroke="${cream}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".92"/>`;
-  } else s+=`<path d="M60 28V21Q60 14 67 14" stroke="${cream}" stroke-opacity=".7" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M60 28L36 36M60 28L84 36" stroke="${cream}" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>`;
+  }
   s+=`<path d="${d}" fill="url(#gf${kind})"/><g clip-path="url(#gc${kind})"><rect width="120" height="160" fill="url(#gs${kind})"/>`;
   if(kind==="winter"){ [58,78,98,118].forEach(y=>s+=`<path d="M20 ${y}Q60 ${y+7} 100 ${y}" ${ln}/>`); s+=`<path d="M60 34V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/>`; }
   if(kind==="warm"){ s+=`<path d="M60 56V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/><circle cx="57" cy="84" r="2.3" fill="#000" opacity=".4"/><circle cx="57" cy="102" r="2.3" fill="#000" opacity=".4"/><circle cx="57" cy="120" r="2.3" fill="#000" opacity=".4"/><path d="M44 ${hem-22}h12M64 ${hem-22}h12" ${ln}/>`; }
@@ -978,7 +978,7 @@ function buildScene(st){
     <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(pnum({dawn:.5,dusk:.55,day:.16,night:.07},st.W)*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
   if(st.nw>.05&&["clear","partly"].includes(st.wc)){ s+=`<g opacity="${Math.min(1,st.nw*1.3).toFixed(2)}">`; const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; s+="</g>"; }
   if(st.nw<.98) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55*(1-st.nw)).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${(vis*(1-st.nw)).toFixed(2)}"/>`;
-  if(st.nw>.02) s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22*st.nw).toFixed(2)}"/><circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${(vis*st.nw).toFixed(2)}"/>`;
+  if(st.nw>.02) s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22*st.nw).toFixed(2)}"/>${["clear","partly"].includes(st.wc)?`<circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${(vis*st.nw).toFixed(2)}"/>`:""}`;
   const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
   for(let i=0;i<nc;i++){ const w=380+rc()*420, y=110+rc()*230, dur=170+rc()*170, dl=rc()*dur;
     s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-600,${y.toFixed(0)})" opacity="${st.wc==="partly"?.8:.95}">${cloudShape(w)}</g></g>`; }
