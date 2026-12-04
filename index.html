@@ -850,7 +850,7 @@ function loadBins(){ try{ const b=JSON.parse(localStorage.getItem(LS+"-bins")||"
 function saveBins(b){ binCfg=b; try{ localStorage.setItem(LS+"-bins",JSON.stringify(b)); }catch(e){} }
 let binCfg=loadBins();
 (function(){ const m=location.hash.match(/bins=([A-Za-z0-9_-]+)/); if(!m) return; try{ const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/"))))); if(j&&Array.isArray(j.bins)) saveBins(j); history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();
-const BINS_API="";   // address of the bin lookup service (see worker/README.md)
+const BINS_API="https://home-bins.abood-devops.workers.dev";   // address of the bin lookup service (see worker/README.md)
 function loadBinCache(){ try{ return JSON.parse(localStorage.getItem(LS+"-bincache")||"null"); }catch(e){ return null; } }
 let binCache=loadBinCache();
 async function fetchBinCache(){
