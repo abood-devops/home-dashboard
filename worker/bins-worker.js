@@ -120,18 +120,22 @@ async function diagnose(env) {
 async function thermostat(env) {
   if (!env.TUYA_ID || !env.TUYA_SECRET || !env.TUYA_DEVICE) throw new Error("Tuya settings are not added to the Worker yet");
   const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token, id = env.TUYA_DEVICE;
-  const [status, spec, info] = await Promise.all([
+  const [status, spec, info, shadow] = await Promise.all([
     tuya(env, "/v1.0/devices/" + id + "/status", tok),
     tuya(env, "/v1.0/devices/" + id + "/specifications", tok).catch(() => null),
-    tuya(env, "/v1.0/devices/" + id, tok).catch(() => null)
+    tuya(env, "/v1.0/devices/" + id, tok).catch(() => null),
+    tuya(env, "/v2.0/cloud/thing/" + id + "/shadow/properties", tok).catch(() => null)
   ]);
   const scale = {}; ((spec && (spec.status || []).concat(spec.functions || [])) || []).forEach(d => { try { const v = JSON.parse(d.values); if (v.scale != null) scale[d.code] = v.scale; } catch (e) {} });
   const val = {}; status.forEach(x => { val[x.code] = typeof x.value === "number" && scale[x.code] ? x.value / Math.pow(10, scale[x.code]) : x.value; });
+  ((shadow && shadow.properties) || []).forEach(p => { if (p.code === "work_state" || p.code === "graph_valve_state") val[p.code] = p.value; });
+  const ws = val.work_state, gv = val.graph_valve_state;
+  const heating = ws != null ? ws !== "close" : (typeof gv === "boolean" ? gv : null);
   const pick = (...c) => { for (const k of c) if (val[k] != null) return val[k]; return null; };
   return {
     online: info ? !!info.online : null, name: info ? info.name : null,
     current: pick("temp_current", "va_temperature", "temp_indoor"), target: pick("temp_set", "target_temp"),
-    humidity: pick("humidity_value", "va_humidity"), state: pick("work_state", "mode"), on: pick("switch"),
+    humidity: pick("humidity_value", "va_humidity"), state: pick("work_state", "mode"), heating, on: pick("switch"),
     raw: val, at: new Date().toISOString()
   };
 }

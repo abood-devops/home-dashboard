@@ -929,7 +929,8 @@ async function fetchThermo(){
 function insideCol(){
   const t=thermo; if(!t) return "";
   const bat=t.raw&&t.raw.battery_percentage, low=typeof bat==="number"&&bat<=25;
-  let st=t.online===false?"Thermostat offline":!t.on?"Heating off":(t.target!=null&&t.current<t.target?"Heating on":"At temperature");
+  const live=typeof t.heating==="boolean";
+  let st=t.online===false?"Thermostat offline":!t.on?"Heating off":live?(t.heating?"Heating on":"Heating off"):(t.target!=null&&t.current<t.target?"Heating on":"At temperature");
   const sub=t.online===false?"":("Set to "+Math.round(t.target*2)/2+"°")+(low?" · battery "+bat+"%":"");
   return `<div class="o"><span class="k">Inside</span><b>${t.current.toFixed(1)}<small>°C</small></b><span class="s heat${st==="Heating on"?" on":""}">${st}</span><span class="s">${sub}</span></div>`;
 }
