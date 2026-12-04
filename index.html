@@ -891,7 +891,7 @@ function setView(v){
 }
 
 /* ---------- living background (original artwork, drawn in code) ---------- */
-const OV=Object.fromEntries((HASH.match(/\b[wtsm]=\w+/g)||[]).map(x=>x.split("=")));
+const OV=Object.fromEntries((HASH.match(/\b[wtsmp]=\w+/g)||[]).map(x=>x.split("=")));
 const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 function loadFx(){ try{ return localStorage.getItem(LS+"-fx")!=="off"; }catch(e){ return true; } }
 let FXpref=loadFx(), FX=FXpref&&!RM, sceneSig="";
@@ -900,6 +900,13 @@ function mixc(a,b,t){ const A=hx(a),B=hx(b); return "#"+A.map((v,i)=>Math.round(
 function rngf(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function seasonNow(){ if(OV.s) return OV.s; const m=+localKS(new Date()).key.slice(5,7); return m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter"; }
 function wClass(c){ if(c<=1) return "clear"; if(c===2) return "partly"; if(c===3) return "cloudy"; if(c===45||c===48) return "fog"; if(c>=51&&c<=57) return "drizzle"; if((c>=61&&c<=67)||(c>=80&&c<=82)) return "rain"; if((c>=71&&c<=77)||c===85||c===86) return "snow"; if(c>=95) return "storm"; return "cloudy"; }
+function moonPhase(d){ if(OV.p!=null) return (+OV.p%100)/100; const x=((d.getTime()/86400000+2440587.5)-2451550.1)/29.530588853; return x-Math.floor(x); }
+function moonArt(cx,cy,r,op,p){
+  const c=Math.cos(2*Math.PI*p), rx=(r*Math.abs(c)).toFixed(1), top=`${cx} ${cy-r}`, bot=`${cx} ${cy+r}`;
+  const wax=p<.5, sw=wax?(c>0?0:1):(c>0?1:0);
+  const lit=`M${top}A${r} ${r} 0 0 ${wax?1:0} ${bot}A${rx} ${r} 0 0 ${sw} ${top}Z`;
+  return `<g opacity="${op}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#2A3358" opacity=".85"/><path d="${lit}" fill="#EEEADA"/></g>`;
+}
 function phaseW(mins,rise,set){
   const a=mins-rise, b=mins-set;
   if(mins<rise+60) return a<=-60?{night:1}: a<=0?{night:1-(a+60)/60,dawn:(a+60)/60}:{dawn:1-a/60,day:a/60};
@@ -978,7 +985,7 @@ function buildScene(st){
     <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(pnum({dawn:.5,dusk:.55,day:.16,night:.07},st.W)*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
   if(st.nw>.05&&["clear","partly"].includes(st.wc)){ s+=`<g opacity="${Math.min(1,st.nw*1.3).toFixed(2)}">`; const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; s+="</g>"; }
   if(st.nw<.98) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55*(1-st.nw)).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${(vis*(1-st.nw)).toFixed(2)}"/>`;
-  if(st.nw>.02) s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22*st.nw).toFixed(2)}"/>${["clear","partly"].includes(st.wc)?`<circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${(vis*st.nw).toFixed(2)}"/>`:""}`;
+  if(st.nw>.02) s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22*st.nw).toFixed(2)}"/>${["clear","partly"].includes(st.wc)?`${moonArt(480,300,30,(vis*st.nw).toFixed(2),moonPhase(new Date()))}`:""}`;
   const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
   for(let i=0;i<nc;i++){ const w=380+rc()*420, y=110+rc()*230, dur=170+rc()*170, dl=rc()*dur;
     s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-600,${y.toFixed(0)})" opacity="${st.wc==="partly"?.8:.95}">${cloudShape(w)}</g></g>`; }
