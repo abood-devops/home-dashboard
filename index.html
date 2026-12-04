@@ -187,6 +187,8 @@ main[hidden]{display:none}
 .pane{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
 .glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
 .outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.outside.o3{grid-template-columns:1fr 1fr 1fr;gap:.8rem}
+.outside .heat{color:var(--muted)}.outside .heat.on{color:#F2B25C;font-weight:700}
 .outside .o{display:grid;gap:.15rem;align-content:start}
 .outside .k{color:var(--muted);font-size:.9rem}
 .outside b{font-size:clamp(2rem,6vmin,3.6rem);font-weight:700;letter-spacing:-.01em;line-height:1}
@@ -918,6 +920,20 @@ function binLine(){
   const due=key===today||key===addDays(today,1);
   return `<div class="l bins${due?" due":""}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}: ${txt}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
 }
+let thermo=null;
+async function fetchThermo(){
+  if(SAMPLE_WX){ thermo={current:21.8,target:21,on:true,online:true,raw:{battery_percentage:79}}; renderNow(); return; }
+  if(!BINS_API) return;
+  try{ const r=await fetch(BINS_API+"/thermo"); const j=await r.json(); thermo=(j&&typeof j.current==="number")?j:null; }catch(e){ thermo=null; }
+  renderNow();
+}
+function insideCol(){
+  const t=thermo; if(!t) return "";
+  const bat=t.raw&&t.raw.battery_percentage, low=typeof bat==="number"&&bat<=25;
+  let st=t.online===false?"Thermostat offline":!t.on?"Heating off":(t.target!=null&&t.current<t.target?"Heating on":"At temperature");
+  const sub=t.online===false?"":("Set to "+Math.round(t.target*2)/2+"°")+(low?" · battery "+bat+"%":"");
+  return `<div class="o"><span class="k">Inside</span><b>${t.current.toFixed(1)}<small>°C</small></b><span class="s heat${st==="Heating on"?" on":""}">${st}</span><span class="s">${sub}</span></div>`;
+}
 function renderNow(){
   const el=$("nowCard"); if(!el) return;
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
@@ -929,8 +945,9 @@ function renderNow(){
     const c=wx.current, dd=wxD();
     if(c&&dd&&c.temperature_2m!=null){
       const h=wx.hourly, ts=dd.idx.map(i=>h.temperature_2m[i]), hs=h.relative_humidity_2m?dd.idx.map(i=>h.relative_humidity_2m[i]):[], hum=c.relative_humidity_2m;
-      outside=`<div class="pane outside" role="group" aria-label="Outside now">
-        <div class="o"><span class="k">Temperature</span><b>${c.temperature_2m.toFixed(1)}<small>°C</small></b>${ts.length>1?spark(ts,"#EEF1FA"):""}<span class="s">Feels like ${Math.round(c.apparent_temperature)}°</span></div>
+      const ins=insideCol();
+      outside=`<div class="pane outside${ins?" o3":""}" role="group" aria-label="Inside and outside now">
+        ${ins}<div class="o"><span class="k">${ins?"Outside":"Temperature"}</span><b>${c.temperature_2m.toFixed(1)}<small>°C</small></b>${ts.length>1?spark(ts,"#EEF1FA"):""}<span class="s">Feels like ${Math.round(c.apparent_temperature)}°</span></div>
         ${hum!=null?`<div class="o"><span class="k">Humidity</span><b>${Math.round(hum)}<small>%</small></b>${hs.length>1?spark(hs,"#8FB0FF"):""}<span class="s">Wind ${Math.round(c.wind_speed_10m)} mph</span></div>`:""}
       </div>`;
     } }
@@ -1246,6 +1263,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) return;
   if(!wx||Date.now()-wx.fetchedAt>10*60*1000) refreshWx(); });
 setInterval(refreshWx,15*60*1000);
 fetchBinCache(); setInterval(fetchBinCache,6*3600*1000);
+fetchThermo(); setInterval(fetchThermo,5*60*1000);
 $("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
 let lastTouch=Date.now();
 ["pointerdown","keydown"].forEach(e=>document.addEventListener(e,()=>{ lastTouch=Date.now(); }));
