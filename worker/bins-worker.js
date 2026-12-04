@@ -106,6 +106,14 @@ async function tuya(env, path, token) {
   const r = await fetch(host + path, { headers: { client_id: env.TUYA_ID, sign, t, sign_method: "HMAC-SHA256", nonce, ...(token ? { access_token: token } : {}) } });
   const j = await r.json(); if (!j.success) throw new Error("Tuya: " + (j.msg || j.code || r.status)); return j.result;
 }
+async function diagnose(env) {
+  const out = {};
+  for (const host of ["https://openapi.tuyaeu.com", "https://openapi-weaz.tuyaeu.com", "https://openapi.tuyaus.com", "https://openapi-ueaz.tuyaus.com", "https://openapi.tuyain.com"]) {
+    try { const r = await tuya({ ...env, TUYA_HOST: host }, "/v1.0/token?grant_type=1"); out[host] = "OK, token received"; }
+    catch (e) { out[host] = String(e.message || e).slice(0, 110); }
+  }
+  return out;
+}
 async function thermostat(env) {
   if (!env.TUYA_ID || !env.TUYA_SECRET || !env.TUYA_DEVICE) throw new Error("Tuya settings are not added to the Worker yet");
   const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token, id = env.TUYA_DEVICE;
@@ -140,6 +148,7 @@ export default {
         if (!/^\d{5,13}$/.test(uprn)) return reply({ error: "Invalid property reference" }, 400, env);
         return reply({ uprn, fetched: new Date().toISOString(), items: await schedule(uprn) }, 200, env, 3600);
       }
+      if (u.pathname === "/thermo" && u.searchParams.get("diag")) return reply(await diagnose(env), 200, env);
       if (u.pathname === "/thermo") return reply(await thermostat(env), 200, env, 30);
       return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
