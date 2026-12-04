@@ -211,6 +211,17 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
 .tile.yes{box-shadow:none}
 .tile .v{font-weight:700}
 .card,.pane{border-color:rgba(255,255,255,.05)}
+.hbody{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(14px,2vmin,28px);flex:1;min-height:0}
+.hbody .chart{min-width:0}
+.outlook{display:grid;grid-auto-rows:1fr;border-left:1px solid rgba(255,255,255,.08);padding-left:clamp(12px,1.6vmin,22px);min-height:0}
+.od{display:grid;grid-template-columns:2.4rem 1fr auto;column-gap:.7rem;align-content:center;padding:.5rem 0;border-top:1px solid rgba(255,255,255,.06)}
+.od:first-child{border-top:0}
+.od img.wi,.od svg.wi{width:2.4rem;height:2.4rem;grid-row:1/3;align-self:center}
+.od .dn{font-weight:700;font-size:1.05rem}
+.od .tt{color:var(--muted);font-size:.95rem;text-align:right}
+.od .ad{grid-column:2/4;color:var(--muted);font-size:.92rem;line-height:1.3}
+.od .ad b{color:var(--ink);font-weight:700}
+@media (max-width:900px){.hbody{grid-template-columns:1fr}.outlook{border-left:0;padding-left:0;border-top:1px solid rgba(255,255,255,.08)}}
 .hint{color:var(--muted);font-size:.85rem;margin:.2rem 0 .7rem;line-height:1.4}
 #binAuto{margin:.3rem 0 1rem}
 #binAuto .hint{margin:.5rem 0 0}
@@ -259,7 +270,8 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
     <section class="card verdict" id="verdictCard" aria-live="polite" aria-label="What to wear and carry"></section>
     <section class="card hourly" aria-label="Hourly forecast">
       <div class="head"><h2>Next 12 hours</h2><span>Solid line: feels like · Dashed: actual · Bars: chance of rain</span></div>
-      <div class="chart" id="hourChart"><div class="plot"></div></div>
+      <div class="hbody"><div class="chart" id="hourChart"><div class="plot"></div></div>
+      <aside class="outlook" id="outlook" aria-label="Next few days"></aside></div>
     </section>
   </main>
 
@@ -685,17 +697,17 @@ const pad2=n=>String(n).padStart(2,"0");
 
 function sampleWx(){
   const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[],relative_humidity_2m:[]};
-  for(let d=0;d<3;d++) for(let hr=0;hr<24;hr++){
+  for(let d=0;d<4;d++) for(let hr=0;hr<24;hr++){
     o.time.push(`${addDays(ks.key,d)}T${pad2(hr)}:00`);
     const t=5+4*Math.sin((hr-9)/24*2*Math.PI), rain=d===0&&hr>=14&&hr<=16;
     o.temperature_2m.push(+t.toFixed(1)); o.apparent_temperature.push(+(t-3).toFixed(1));
     o.precipitation_probability.push(rain?80:(d===0&&hr>=12&&hr<14)?35:8); o.precipitation.push(rain?(hr===15?1.2:.4):0);
     o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.wind_speed_10m.push(14); o.relative_humidity_2m.push(Math.round(78+12*Math.sin(hr/24*6.28))); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
   }
-  const days=[0,1,2].map(d=>addDays(ks.key,d));
+  const days=[0,1,2,3].map(d=>addDays(ks.key,d));
   return { fetchedAt:new Date(), hourly:o,
     current:{temperature_2m:6.2,relative_humidity_2m:87,apparent_temperature:3.1,weather_code:3,wind_speed_10m:14,wind_gusts_10m:26},
-    daily:{time:days,weather_code:[63,3,61],temperature_2m_max:[9,8,10],temperature_2m_min:[3,2,4],sunrise:days.map(k=>k+"T08:02"),sunset:days.map(k=>k+"T15:47"),precipitation_probability_max:[80,40,70]} };
+    daily:{time:days,weather_code:[63,3,61,0],temperature_2m_max:[9,8,10,7],temperature_2m_min:[3,2,4,-1],sunrise:days.map(k=>k+"T08:02"),sunset:days.map(k=>k+"T15:47"),precipitation_probability_max:[80,40,70,5]} };
 }
 async function fetchWx(){
   if(SAMPLE_WX){ wx=sampleWx(); return; }
@@ -704,7 +716,7 @@ async function fetchWx(){
     +"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m"
     +"&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
     +"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
-    +"&wind_speed_unit=mph&timezone=Europe%2FLondon&forecast_days=3";
+    +"&wind_speed_unit=mph&timezone=Europe%2FLondon&forecast_days=4";
   const r=await fetch(u); if(!r.ok) throw new Error("HTTP "+r.status);
   const j=await r.json(); if(!j.hourly) throw new Error("No forecast returned"); j.fetchedAt=new Date(); wx=j;
 }
@@ -924,7 +936,6 @@ function renderNow(){
     } }
   const rn=rateNow(), h=view&&view.hero; let g="";
   { const bl=binLine(); if(bl) g+=bl; }
-  if(tom) g+=`<div class="l">${tom}</div>`;
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
   const cp=clockParts(n);
@@ -932,7 +943,34 @@ function renderNow(){
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
+function wetAt(i){ const h=wx.hourly, P=h.precipitation_probability[i]||0, M=h.precipitation[i]||0; return (P>=50&&M>=.1)||M>=.4; }
+function dayAdvice(key,dIdx){
+  const h=wx.hourly, hrs=[]; for(let hr=8;hr<=21;hr++){ const i=h.time.indexOf(key+"T"+pad2(hr)+":00"); if(i>=0) hrs.push({hr,wet:wetAt(i),g:h.wind_gusts_10m?h.wind_gusts_10m[i]||0:0}); }
+  if(hrs.length<8) return "";
+  const wets=hrs.filter(x=>x.wet).length, gust=Math.max(...hrs.map(x=>x.g)), n=hrs.length;
+  let runs=[],cur=null; hrs.forEach(x=>{ if(!x.wet){ if(cur&&x.hr===cur.b+1) cur.b=x.hr; else { cur={a:x.hr,b:x.hr}; runs.push(cur); } } });
+  const best=runs.reduce((m,r)=>(!m||r.b-r.a>m.b-m.a)?r:m,null), at=hr=>t12(pad2(hr%24)+":00");
+  let t;
+  if(!wets) t="<b>Dry all day</b>";
+  else if(wets>=n*.75) t="<b>Wet most of the day</b>";
+  else if(best&&best.b-best.a>=2){
+    if(best.a===8) t=`<b>Dry until ${at(best.b+1)}</b>, then wetter`;
+    else if(best.b===21) t=`<b>Wet until ${at(best.a)}</b>, then dry`;
+    else t=`<b>Best ${at(best.a)} to ${at(best.b+1)}</b>`;
+  } else t="<b>Showers on and off</b>";
+  const d=wx.daily; if(d.temperature_2m_min[dIdx]<=1) t+=", frost likely"; else if(gust>=40) t+=", windy";
+  return t;
+}
+function renderOutlook(){
+  const el=$("outlook"); if(!el) return; if(!wx||!wx.daily||wx.daily.time.length<2){ el.innerHTML=""; return; }
+  const d=wx.daily; let h="";
+  for(let i=1;i<Math.min(4,d.time.length);i++){
+    const pr=d.precipitation_probability_max[i]||0;
+    h+=`<div class="od"><span>${iconSvg(d.weather_code[i],true)}</span><span class="dn">${i===1?"Tomorrow":dName(d.time[i],{weekday:"long"})}</span><span class="tt">${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°${pr>=30?" · "+pr+"%":""}</span><span class="ad">${dayAdvice(d.time[i],i)}</span></div>`; }
+  el.innerHTML=h;
+}
 function drawHour(){
+  try{ renderOutlook(); }catch(e){}
   const wrap=$("hourChart"), d=wxD(); if(!wrap) return;
   if(!d){ wrap.querySelector(".plot").innerHTML=""; return; }
   const W=wrap.clientWidth, H=wrap.clientHeight; if(W<60||H<110) return;
