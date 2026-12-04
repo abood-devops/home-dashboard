@@ -141,6 +141,12 @@ main[hidden]{display:none}
 .art{flex:1;min-height:0;position:relative}
 .art svg{position:absolute;inset:0;width:100%;height:100%}
 .tile .s{color:var(--muted);font-size:1rem;line-height:1.3}
+.alert{display:flex;gap:.7rem;align-items:flex-start;margin:0 0 .8rem;padding:.65rem .9rem;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);font-size:1.05rem;line-height:1.35}
+.alert b{display:block}.alert span.t{color:var(--muted);font-size:.95rem}
+.alert svg{flex:none;width:22px;height:22px;margin-top:1px}
+.alert.yellow{background:rgba(236,190,50,.22);border-color:rgba(236,190,50,.6)}
+.alert.amber{background:rgba(240,140,40,.26);border-color:rgba(240,140,40,.7)}
+.alert.red{background:rgba(220,60,60,.3);border-color:rgba(230,80,80,.8)}
 .wline{margin-top:.8rem;font-size:1.05rem;line-height:1.35}
 .wline em{color:var(--muted);font-style:normal}
 .wi{width:1.5rem;height:1.5rem;vertical-align:-.35rem;margin-right:.2rem}
@@ -882,6 +888,31 @@ function umbrellaArt(state){
   if(no) s+=`<path d="M24 40L98 124" stroke="#0B0F1C" stroke-opacity=".55" stroke-width="12" stroke-linecap="round"/><path d="M24 40L98 124" stroke="#DCE2F5" stroke-opacity=".85" stroke-width="4.5" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
 }
+/* ---------- weather alerts: Met Office warnings (via the Worker) + our own forecast heads-ups ---------- */
+let moAlerts=[];
+async function fetchAlerts(){
+  if(OV.al){ moAlerts=[{level:"yellow",title:"Yellow warning of wind affecting North East England",text:"Strong winds likely from 3pm to 6am. Some disruption to travel possible."}]; renderVerdict(); return; }
+  if(SAMPLE_WX||!BINS_API) return;
+  try{ const r=await fetch(BINS_API+"/alerts?region=NE"); const j=await r.json(); moAlerts=(j&&j.items)||[]; }catch(e){}
+  renderVerdict();
+}
+function ownAlert(d){
+  const h=d.h, T=i=>h.time[i].slice(11,16), code=i=>h.weather_code[i]|0;
+  const sn=d.idx.find(i=>(code(i)>=71&&code(i)<=77)||code(i)===85||code(i)===86);
+  if(sn!==undefined) return {level:"note",title:"Snow expected",text:`Around ${d.hh(sn)}. Allow extra time to travel.`};
+  const hv=d.idx.find(i=>d.MM(i)>=4);
+  if(hv!==undefined) return {level:"note",title:"Heavy rain",text:`Around ${d.hh(hv)}. Expect surface water on roads.`};
+  if(d.gust>=45) return {level:"note",title:"Strong gusts",text:`Up to ${Math.round(d.gust)} mph around ${d.hh(d.gustI)}.`};
+  const ic=d.idx.find(i=>h.temperature_2m[i]<=0.5&&(d.MM(i)>0||code(i)>=51&&code(i)<=67));
+  if(ic!==undefined) return {level:"note",title:"Icy roads possible",text:`Wet and near freezing around ${d.hh(ic)}.`};
+  return null;
+}
+function alertHtml(d){
+  const a=moAlerts[0]||ownAlert(d); if(!a) return "";
+  const more=moAlerts.length>1?` <span class="t">+${moAlerts.length-1} more</span>`:"";
+  const col={yellow:"#ECBE32",amber:"#F08C28",red:"#E65050",note:"#9FB4E8"}[a.level]||"#9FB4E8";
+  return `<div class="alert ${a.level}" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><div><b>${a.title}${more}</b><span class="t">${a.text||""}</span></div></div>`;
+}
 function renderVerdict(){
   const el=$("verdictCard"), d=wxD();
   if(!d){ el.innerHTML=`<div class="head"><h2>Before you go</h2></div><div class="empty">${wxErr||"Loading the forecast…"}</div>`; return; }
@@ -893,6 +924,7 @@ function renderVerdict(){
   const stale = wxErr ? "" : (wx.fetchedAt&&Date.now()-wx.fetchedAt>40*60*1000 ? `Forecast from ${hhmm(wx.fetchedAt)}.` : "");
   el.innerHTML=`
     <div class="head"><h2>Before you go</h2><span>${cur}</span></div>
+    ${alertHtml(d)}
     <div class="tiles">
       <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
       <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div><div class="s">${um.sub}</div></div>
@@ -1151,7 +1183,7 @@ function setView(v){
 }
 
 /* ---------- living background (original artwork, drawn in code) ---------- */
-const OV=Object.fromEntries((HASH.match(/\b(?:uv|[wtsmp])=\w+/g)||[]).map(x=>x.split("=")));
+const OV=Object.fromEntries((HASH.match(/\b(?:uv|al|[wtsmp])=\w+/g)||[]).map(x=>x.split("=")));
 const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 function loadFx(){ try{ return localStorage.getItem(LS+"-fx")!=="off"; }catch(e){ return true; } }
 let FXpref=loadFx(), FX=FXpref&&!RM, sceneSig="";
@@ -1392,6 +1424,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) return;
 setInterval(refreshWx,15*60*1000);
 fetchBinCache(); setInterval(fetchBinCache,6*3600*1000);
 fetchThermo(); setInterval(fetchThermo,5*60*1000);
+fetchAlerts(); setInterval(fetchAlerts,30*60*1000);
 fetchPrayer(); setInterval(fetchPrayer,3*3600*1000);
 $("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
 let lastTouch=Date.now();

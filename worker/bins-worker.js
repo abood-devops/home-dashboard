@@ -140,6 +140,23 @@ async function thermostat(env) {
   };
 }
 
+/* ---------- Met Office weather warnings (public RSS, per region) ---------- */
+const MO_REGIONS = new Set(["NE","NW","YH","EM","WM","EE","SW","SE","UK","LE","DG","SS","WA","NI","SH","ST","OS","EA","BR"]);
+async function alerts(region, raw) {
+  const r = await fetch("https://www.metoffice.gov.uk/public/data/PWSCache/WarningsRSS/Region/" + region, { headers: { "user-agent": UA, accept: "application/rss+xml,text/xml,*/*" } });
+  if (!r.ok) throw new Error("Met Office feed " + r.status);
+  const xml = await r.text();
+  if (raw) return { raw: xml.slice(0, 6000) };
+  const tag = (s, t) => { const m = new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">", "i").exec(s); return m ? m[1].replace(/<!\[CDATA\[|\]\]>/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim() : ""; };
+  const items = [];
+  (xml.match(/<item[\s\S]*?<\/item>/gi) || []).forEach(it => {
+    const title = tag(it, "title"), lv = /(yellow|amber|red)/i.exec(title);
+    if (!lv || !/warning/i.test(title)) return;
+    items.push({ level: lv[1].toLowerCase(), title, text: tag(it, "description").slice(0, 300), link: tag(it, "link") });
+  });
+  return { fetched: new Date().toISOString(), items };
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -155,13 +172,18 @@ export default {
         if (!/^\d{5,13}$/.test(uprn)) return reply({ error: "Invalid property reference" }, 400, env);
         return reply({ uprn, fetched: new Date().toISOString(), items: await schedule(uprn) }, 200, env, 3600);
       }
+      if (u.pathname === "/alerts") {
+        const rg = (u.searchParams.get("region") || "NE").toUpperCase();
+        if (!MO_REGIONS.has(rg)) return reply({ error: "Unknown region" }, 400, env);
+        return reply(await alerts(rg, u.searchParams.get("raw")), 200, env, 600);
+      }
       if (u.pathname === "/thermo" && u.searchParams.get("diag")) return reply(await diagnose(env), 200, env);
       if (u.pathname === "/thermo" && u.searchParams.get("all")) {
         const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token;
         return reply(await tuya(env, "/v2.0/cloud/thing/" + env.TUYA_DEVICE + "/shadow/properties", tok), 200, env);
       }
       if (u.pathname === "/thermo") return reply(await thermostat(env), 200, env, 30);
-      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo"] }, 200, env);
+      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo", "/alerts"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
   }
 };

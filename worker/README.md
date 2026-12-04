@@ -23,3 +23,7 @@ In the Worker: Settings > Variables and Secrets, add:
 - `TUYA_DEVICE` (text): the thermostat's device ID
 Optional `TUYA_HOST` (default `https://openapi.tuyaeu.com`, Western Europe; use https://openapi.tuyaeu.com for Central Europe).
 Then open `/thermo` on the Worker address to see the live readings.
+
+## Weather warnings
+
+`/alerts?region=NE` returns active Met Office warnings (yellow, amber, red) for a region as JSON. `/alerts?region=NE&raw=1` shows the raw feed, useful if the format ever changes. After updating the Worker, open `/alerts` on your Worker address to check it responds.
