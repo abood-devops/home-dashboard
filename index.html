@@ -328,6 +328,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
       <button type="button" class="btn ghost" id="mvAdd">Add a change</button>
     </details>
     <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fFx" style="width:auto;margin:0"> Animated background (turn off for older tablets)</label>
+    <p class="hint" style="font-size:.75rem">Weather data by <a href="https://open-meteo.com" style="color:inherit">Open-Meteo.com</a>. Animated weather icons by Meteocons (MIT licence).</p>
     <div class="err" id="fErr" role="alert"></div>
     <div class="btns">
       <button class="btn primary" type="submit">Save and connect</button>
@@ -812,7 +813,6 @@ function wearArt(kind){
     <ellipse cx="60" cy="${hem+14}" rx="30" ry="4.5" fill="#000" opacity=".4" filter="url(#gb${kind})"/>`;
   if(kind==="winter"||kind==="rain"){
     s+=`<path d="M38 40Q34 9 60 8Q86 9 82 40Q60 52 38 40Z" fill="${c2}"/><path d="M44 38Q42 17 60 16Q78 17 76 38Q60 46 44 38Z" fill="#000" opacity=".28"/>`;
-    if(kind==="winter") s+=`<path d="M38 40Q34 9 60 8Q86 9 82 40" stroke="${cream}" stroke-width="7" fill="none" stroke-linecap="round" opacity=".92"/>`;
   }
   s+=`<path d="${d}" fill="url(#gf${kind})"/><g clip-path="url(#gc${kind})"><rect width="120" height="160" fill="url(#gs${kind})"/>`;
   if(kind==="winter"){ [58,78,98,118].forEach(y=>s+=`<path d="M20 ${y}Q60 ${y+7} 100 ${y}" ${ln}/>`); s+=`<path d="M60 34V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/>`; }
@@ -854,8 +854,7 @@ function renderVerdict(){
       <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
       <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div><div class="s">${um.sub}</div></div>
     </div>
-    ${(windy||stale)?`<div class="wline">${windy} <em>${stale}</em></div>`:""}
-    <div class="credit">Weather data by Open-Meteo.com</div>`;
+    ${(windy||stale)?`<div class="wline">${windy} <em>${stale}</em></div>`:""}`;
 }
 
 /* left card: clock, date, sun, energy glance */
