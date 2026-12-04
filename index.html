@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Home energy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B0F1C; --card:#151B2E; --line:#262E48; --ink:#EEF1FA; --muted:#98A2C0;
+  --night:#1BA5B0; --day:#D68A12; --gas:#E2559E;
+  --r:22px;
+}
+*{box-sizing:border-box;margin:0}
+html{font-size:clamp(14px,1.9vmin,21px);background:var(--bg);color:var(--ink);
+  font-family:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%}
+body{min-height:100vh;background:var(--bg);font-variant-numeric:tabular-nums;overflow-x:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #8FB4FF;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;transition:filter .6s}
+.app.dim{filter:brightness(.62)}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:clamp(12px,2vmin,26px) clamp(14px,2.4vmin,32px) clamp(8px,1.2vmin,16px)}
+.brand{display:flex;align-items:center;gap:.7rem}
+.brand svg{width:1.7rem;height:1.7rem}
+.brand h1{font-size:1.25rem;font-weight:600;letter-spacing:-.01em}
+.meta{display:flex;align-items:center;gap:1.1rem;color:var(--muted);font-size:.95rem}
+.status{display:inline-flex;align-items:center;gap:.5rem}
+.status i{width:.55rem;height:.55rem;border-radius:50%;background:#5FD08A;display:inline-block}
+.status.err i{background:#F2B544}
+.status.load i{background:var(--muted)}
+.status.demo i{background:var(--gas)}
+.clock{color:var(--ink);font-weight:600;font-size:1.25rem}
+.iconbtn{background:none;border:0;padding:.55rem;border-radius:12px;color:var(--muted);min-width:44px;min-height:44px;display:grid;place-items:center}
+.iconbtn:hover{background:var(--card);color:var(--ink)}
+.iconbtn svg{width:1.4rem;height:1.4rem}
+
+/* layout */
+main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
+  padding:0 clamp(14px,2.4vmin,32px) clamp(14px,2.4vmin,32px);
+  grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr) minmax(0,.9fr);
+  grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);
+  grid-template-areas:"hero day day" "hero week gas"}
+.card{background:var(--card);border-radius:var(--r);padding:clamp(14px,2.2vmin,28px);display:flex;flex-direction:column;min-height:0;min-width:0;position:relative}
+.hero{grid-area:hero;justify-content:space-between;gap:1rem}
+.day{grid-area:day}.week{grid-area:week}.gasc{grid-area:gas}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:.4rem}
+.head h2{font-size:1.1rem;font-weight:600}
+.head span{color:var(--muted);font-size:.9rem}
+.chart{flex:1;min-height:0;position:relative}
+.plot,.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:#0B0F1C;border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;font-size:.85rem;line-height:1.35;white-space:nowrap;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.tip b{font-weight:600}
+.tip small{color:var(--muted);display:block}
+
+/* hero */
+.when{color:var(--muted);font-size:1rem}
+.when strong{display:block;color:var(--ink);font-size:1.5rem;font-weight:600;letter-spacing:-.01em}
+.big{display:flex;align-items:baseline;gap:.5rem;line-height:.9;margin-top:.4rem}
+.big b{font-size:clamp(4rem,14vmin,10rem);font-weight:800;letter-spacing:-.045em}
+.big span{font-size:clamp(1.4rem,3.4vmin,2.4rem);font-weight:600;color:var(--muted)}
+.cost{display:flex;align-items:baseline;gap:.8rem;flex-wrap:wrap;margin-top:.8rem}
+.cost b{font-size:clamp(2rem,5.4vmin,3.6rem);font-weight:600;letter-spacing:-.02em}
+.cost span{color:var(--muted);font-size:.95rem}
+.delta{margin-top:.6rem;font-size:1rem;color:var(--ink)}
+.delta em{font-style:normal;color:var(--muted)}
+.split{display:flex;gap:2px;height:.9rem;margin:.2rem 0 .9rem}
+.split i{display:block;height:100%;min-width:4px}
+.split i:first-child{border-radius:99px 0 0 99px}.split i:last-child{border-radius:0 99px 99px 0}
+.split i:only-child{border-radius:99px}
+.rows{display:grid;gap:.55rem}
+.row{display:grid;grid-template-columns:auto 1fr auto auto;gap:.7rem;align-items:center;font-size:1rem}
+.row .sw{width:.8rem;height:.8rem;border-radius:4px}
+.row .p{color:var(--muted);font-size:.9rem}
+.row .v{text-align:right;min-width:4.4rem}
+.insight{color:var(--muted);font-size:.95rem;line-height:1.35;margin-top:.9rem;max-width:34ch}
+
+/* gas */
+.gasbig{display:flex;align-items:baseline;gap:.5rem}
+.gasbig b{font-size:clamp(2.4rem,7vmin,4.4rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.gasbig span{color:var(--muted);font-size:1.1rem;font-weight:600}
+.gascost{color:var(--muted);font-size:.95rem;margin:.3rem 0 .6rem}
+.empty{color:var(--muted);font-size:1rem;line-height:1.4;max-width:36ch;margin:auto 0}
+
+.note{margin:0 clamp(14px,2.4vmin,32px) .8rem;padding:.7rem 1rem;border-radius:14px;background:#2B2312;color:#F5D58A;font-size:.95rem;display:flex;gap:1rem;align-items:center;justify-content:space-between}
+.note[hidden]{display:none}
+.note button{background:none;border:1px solid #F5D58A66;color:#F5D58A;border-radius:10px;padding:.35rem .8rem}
+
+/* setup sheet */
+.sheet{position:fixed;inset:0;background:rgba(5,8,16,.78);display:grid;place-items:center;padding:1rem;z-index:20;overflow:auto}
+.sheet[hidden]{display:none}
+.panel{background:var(--card);border-radius:26px;padding:clamp(18px,3vmin,34px);width:min(560px,100%);display:grid;gap:.9rem}
+.panel h2{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}
+.panel p{color:var(--muted);font-size:.95rem;line-height:1.4}
+.panel label{display:grid;gap:.35rem;font-size:.9rem;color:var(--muted)}
+.panel input{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.8rem .9rem;font-size:1.05rem;color:var(--ink);width:100%}
+.panel .two{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.panel .err{color:#F5A3A3;font-size:.9rem;min-height:1.2em}
+.btns{display:flex;gap:.7rem;flex-wrap:wrap}
+.btn{border:0;border-radius:14px;padding:.9rem 1.3rem;font-weight:600;font-size:1.05rem;background:var(--line);color:var(--ink);min-height:48px}
+.btn.primary{background:#F2F4FF;color:#0B0F1C}
+.btn.quiet{background:none;color:var(--muted);text-decoration:underline}
+
+/* tabs */
+.tabs{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:16px}
+.tabs button{background:none;border:0;padding:.5rem 1.3rem;border-radius:12px;font-weight:600;color:var(--muted);min-height:44px;font-size:1rem}
+.tabs button[aria-selected=true]{background:#F2F4FF;color:#0B0F1C}
+main[hidden]{display:none}
+.v-today .clock,.v-today .date{display:none}
+
+/* today */
+:root{--rain:#5B8CFF}
+#viewToday{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"now verdict" "now hourly"}
+.now{grid-area:now;justify-content:space-between;gap:1rem}
+.verdict{grid-area:verdict}.hourly{grid-area:hourly}
+.bigclock{font-size:clamp(4.5rem,17vmin,12rem);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
+.sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
+.glance{display:grid;gap:.75rem;border-top:1px solid var(--line);padding-top:1rem}
+.glance .l{display:flex;align-items:center;gap:.6rem;font-size:1rem;line-height:1.3;flex-wrap:wrap}
+.glance .m{color:var(--muted);font-size:.95rem}
+.l .sw{width:.8rem;height:.8rem;border-radius:4px;flex:none}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.4vmin,18px);flex:1;min-height:0}
+.tile{background:var(--bg);border-radius:18px;padding:1rem 1.2rem;display:flex;flex-direction:column;justify-content:space-between;gap:.5rem}
+.tile.yes{box-shadow:inset 0 0 0 2px var(--rain)}
+.tile .k{color:var(--muted);font-size:.95rem}
+.tile .v{font-size:clamp(1.3rem,3.4vmin,2.2rem);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.art{flex:1;min-height:0;position:relative}
+.art svg{position:absolute;inset:0;width:100%;height:100%}
+.tile .s{color:var(--muted);font-size:1rem;line-height:1.3}
+.wline{margin-top:.8rem;font-size:1.05rem;line-height:1.35}
+.wline em{color:var(--muted);font-style:normal}
+.wi{width:1.5rem;height:1.5rem;vertical-align:-.35rem;margin-right:.2rem}
+.credit{color:var(--muted);font-size:.75rem;margin-top:.5rem;opacity:.8}
+
+/* portrait / phone: stack */
+@media (max-width:860px),(max-aspect-ratio:1/1){
+  html{font-size:16px}
+  .app{height:auto;min-height:100dvh}
+  main{display:flex;flex-direction:column}
+  .card{min-height:0}
+  .chart{flex:none;height:230px}
+  .day .chart{height:260px}
+  .big b{font-size:5.4rem}
+  .meta .date{display:none}
+  #viewToday{display:flex;flex-direction:column}
+  .hourly .chart{height:270px}
+  .bigclock{font-size:5.6rem}
+  .tiles{flex:none}
+  .art{flex:none;height:190px}
+  header{flex-wrap:wrap}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="12" width="4" height="12" rx="2" fill="#1BA5B0"/><rect x="8" y="6" width="4" height="18" rx="2" fill="#1BA5B0"/><rect x="14" y="14" width="4" height="10" rx="2" fill="#D68A12"/><rect x="20" y="4" width="4" height="20" rx="2" fill="#D68A12"/></svg>
+      <h1>Home</h1>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views"><button role="tab" id="tabToday" aria-selected="true">Today</button><button role="tab" id="tabEnergy" aria-selected="false">Energy</button></nav>
+    <div class="meta">
+      <span class="status load" id="status"><i></i><span id="statusText">Starting</span></span>
+      <span class="date" id="dateNow"></span>
+      <span class="clock" id="clock"></span>
+      <button class="iconbtn" id="gear" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="note" id="note" hidden><span id="noteText"></span><button id="retry">Try again</button></div>
+
+  <main id="viewToday">
+    <section class="card now" id="nowCard" aria-label="Time and date"></section>
+    <section class="card verdict" id="verdictCard" aria-live="polite" aria-label="What to wear and carry"></section>
+    <section class="card hourly" aria-label="Hourly forecast">
+      <div class="head"><h2>Next 12 hours</h2><span>Solid line: feels like · Dashed: actual · Bars: chance of rain</span></div>
+      <div class="chart" id="hourChart"><div class="plot"></div></div>
+    </section>
+  </main>
+
+  <main id="viewEnergy" hidden>
+    <section class="card hero" id="hero" aria-label="Electricity summary"></section>
+
+    <section class="card day" aria-label="Half-hourly electricity use">
+      <div class="head"><h2>Every half hour</h2><span id="dayHead"></span></div>
+      <div class="chart" id="dayChart"><div class="plot"></div><div class="tip" hidden></div></div>
+    </section>
+
+    <section class="card week" aria-label="Last seven days">
+      <div class="head"><h2>Last 7 days</h2><span>kWh above, cost below</span></div>
+      <div class="chart" id="weekChart"><div class="plot"></div><div class="tip" hidden></div></div>
+    </section>
+
+    <section class="card gasc" id="gas" aria-label="Gas"></section>
+  </main>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <form class="panel" id="form" autocomplete="off">
+    <h2>Connect your meter</h2>
+    <p>Your API key stays in this browser and is only sent to Octopus. Find it in your Octopus account under Developer API access.</p>
+    <label>API key<input id="fKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk_live_…"></label>
+    <label>Account number<input id="fAcct" type="text" autocomplete="off" spellcheck="false" placeholder="A-1234ABCD"></label>
+    <div class="two">
+      <label>Electricity MPAN (optional)<input id="fMpan" inputmode="numeric" spellcheck="false"></label>
+      <label>Gas MPRN (optional)<input id="fMprn" inputmode="numeric" spellcheck="false"></label>
+    </div>
+    <div class="two">
+      <label>Weather latitude<input id="fLat" inputmode="decimal" spellcheck="false"></label>
+      <label>Weather longitude<input id="fLon" inputmode="decimal" spellcheck="false"></label>
+    </div>
+    <div class="err" id="fErr" role="alert"></div>
+    <div class="btns">
+      <button class="btn primary" type="submit">Save and connect</button>
+      <button class="btn" type="button" id="bDemo">Use sample data</button>
+      <button class="btn quiet" type="button" id="bForget">Forget key</button>
+      <button class="btn quiet" type="button" id="bClose">Close</button>
+    </div>
+  </form>
+</div>
+
+<script>
+"use strict";
+/* ---------- constants ---------- */
+const TZ = "Europe/London";
+const LS = "home-energy-v1";
+const COL = { night:"#1BA5B0", day:"#D68A12", gas:"#E2559E", ink:"#EEF1FA", muted:"#98A2C0", line:"#262E48", card:"#151B2E" };
+// Used only when Octopus does not return a rate for a half-hour (values from the Nov 2026 bill, inc VAT).
+const FB = { nightP:7.62, dayP:30.82, standingP:60.21, gasP:7.55*1.05, gasStandingP:27.46*1.05, m3ToKwh:1.02264*40.4/3.6 };
+const $ = id => document.getElementById(id);
+
+/* ---------- state ---------- */
+let cfg = null, data = null, view = {}, lastOk = null, memCfg = null;
+const DEFAULTS = { mpan:"", mprn:"" };   // optional: set in the settings sheet, stored only in the browser
+
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS)||"null"); }catch(e){ return memCfg; } }
+function saveCfg(c){ memCfg = c; try{ if(c) localStorage.setItem(LS, JSON.stringify(c)); else localStorage.removeItem(LS); }catch(e){} }
+
+/* ---------- time helpers (Europe/London) ---------- */
+const parts = new Intl.DateTimeFormat("en-GB",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+function localKS(d){
+  const p={}; parts.formatToParts(d).forEach(x=>p[x.type]=x.value);
+  let h=+p.hour; if(h===24) h=0;
+  return { key:`${p.year}-${p.month}-${p.day}`, slot:h*2+(+p.minute>=30?1:0) };
+}
+const slotTime = i => String(Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00");
+const dName = (key,o) => new Date(key+"T12:00:00Z").toLocaleDateString("en-GB",Object.assign({timeZone:"UTC"},o));
+const kwhF = v => v.toFixed(1);
+const gbp = p => "£"+(p/100).toFixed(2);
+const pct = v => Math.round(v*100)+"%";
+
+/* ---------- Octopus API ---------- */
+async function api(path, auth=true){
+  const url = path.startsWith("http") ? path : "https://api.octopus.energy"+path;
+  const opt = auth ? { headers:{ Authorization:"Basic "+btoa(cfg.key+":") } } : {};
+  const r = await fetch(url, opt);
+  if(!r.ok){ const e=new Error("HTTP "+r.status); e.status=r.status; throw e; }
+  return r.json();
+}
+async function apiAll(path, auth=true){
+  let out=[], next=path, guard=0;
+  while(next && guard++<8){ const j=await api(next,auth); out=out.concat(j.results||[]); next=j.next; }
+  return out;
+}
+function pickPoint(acc, kind, wanted){
+  const now=Date.now(); let best=null;
+  for(const pr of acc.properties||[]){
+    for(const mp of pr[kind+"_meter_points"]||[]){
+      const id = mp.mpan||mp.mprn; if(!id) continue;
+      if(wanted && String(id)!==String(wanted)) continue;
+      const ags=(mp.agreements||[]).filter(a=>!a.valid_to||Date.parse(a.valid_to)>now)
+        .sort((a,b)=>Date.parse(b.valid_from)-Date.parse(a.valid_from));
+      if(!ags.length) continue;
+      const ms=mp.meters||[]; if(!ms.length) continue;
+      best={ id:String(id), serial:ms[ms.length-1].serial_number, tariff:ags[0].tariff_code };
+    }
+  }
+  return best;
+}
+const norm = arr => arr.map(r=>({from:Date.parse(r.valid_from),to:r.valid_to?Date.parse(r.valid_to):Infinity,p:r.value_inc_vat}))
+                       .sort((a,b)=>a.from-b.from);
+async function tariffRates(kind, tariff, from, to){
+  try{
+    const prod=tariff.slice(5,-2), base=`/v1/products/${prod}/${kind}-tariffs/${tariff}`;
+    const q=`?period_from=${from}&period_to=${to}&page_size=1500`;
+    const [u,s]=await Promise.all([
+      apiAll(`${base}/standard-unit-rates/${q}`,false).catch(()=>[]),
+      apiAll(`${base}/standing-charges/${q}`,false).catch(()=>[])
+    ]);
+    return { u:norm(u), s:norm(s) };
+  }catch(e){ return { u:[], s:[] }; }
+}
+const findRate = (arr,t) => arr.find(r=>t>=r.from && t<r.to);
+
+async function fetchData(){
+  const acc = await api(`/v1/accounts/${encodeURIComponent(cfg.acct)}/`);
+  const el = pickPoint(acc,"electricity",cfg.mpan) || pickPoint(acc,"electricity");
+  const gs = pickPoint(acc,"gas",cfg.mprn) || pickPoint(acc,"gas");
+  if(!el) throw new Error("No active electricity meter on this account.");
+  const from=new Date(Date.now()-15*864e5).toISOString(), to=new Date().toISOString();
+  const q=`?period_from=${from}&period_to=${to}&page_size=1500&order_by=period`;
+  const [eRes, eRates] = await Promise.all([
+    apiAll(`/v1/electricity-meter-points/${el.id}/meters/${el.serial}/consumption/${q}`),
+    tariffRates("electricity", el.tariff, from, to)
+  ]);
+  let gRes=[], gRates={u:[],s:[]};
+  if(gs){
+    [gRes, gRates] = await Promise.all([
+      apiAll(`/v1/gas-meter-points/${gs.id}/meters/${gs.serial}/consumption/${q}`).catch(()=>[]),
+      tariffRates("gas", gs.tariff, from, to)
+    ]);
+  }
+  return { elec:buildElec(eRes,eRates), gas:buildGas(gRes,gRates), hasGas:!!gs, demo:false };
+}
+
+/* ---------- aggregation ---------- */
+function buildElec(results, rates){
+  const us=rates.u, hi=us.length?Math.max(...us.map(r=>r.p)):0, lo=us.length?Math.min(...us.map(r=>r.p)):0;
+  const cut = hi-lo>1 ? (hi+lo)/2 : -1;
+  const map=new Map();
+  for(const r of results){
+    const t=Date.parse(r.interval_start), ks=localKS(new Date(t));
+    let d=map.get(ks.key); if(!d){ d={key:ks.key,slots:Array(48).fill(null)}; map.set(ks.key,d); }
+    const rate=findRate(us,t); let p,cheap;
+    if(rate){ p=rate.p; cheap=p<cut; } else { cheap=(ks.slot===47||ks.slot<=10); p=cheap?FB.nightP:FB.dayP; }
+    const s=d.slots[ks.slot]||(d.slots[ks.slot]={kwh:0,cost:0,p,cheap});
+    s.kwh+=r.consumption; s.cost+=r.consumption*p;
+  }
+  const sc = rates.s.length ? rates.s[rates.s.length-1].p : FB.standingP;
+  return { days:[...map.values()].sort((a,b)=>a.key<b.key?-1:1).map(d=>sumDay(d,sc)) };
+}
+function sumDay(d,standP){
+  let k=0,c=0,nk=0,dk=0,nc=0,dc=0,n=0,pn=null,pd=null;
+  d.slots.forEach(s=>{ if(!s) return; n++; k+=s.kwh; c+=s.cost;
+    if(s.cheap){ nk+=s.kwh; nc+=s.cost; if(pn===null) pn=s.p; } else { dk+=s.kwh; dc+=s.cost; if(pd===null) pd=s.p; } });
+  return Object.assign(d,{kwh:k,energyP:c,nk,dk,nc,dc,n,pn,pd,standP,totalP:c+standP});
+}
+function buildGas(results, rates){
+  const map=new Map();
+  for(const r of results){
+    const t=Date.parse(r.interval_start), ks=localKS(new Date(t));
+    let d=map.get(ks.key); if(!d){ d={key:ks.key,raw:0,n:0,t:t}; map.set(ks.key,d); }
+    d.raw+=r.consumption; d.n++;
+  }
+  const arr=[...map.values()].sort((a,b)=>a.key<b.key?-1:1);
+  // Smart (SMETS2) gas meters report cubic metres; a household uses far more than 25 kWh a day in winter.
+  const isM3 = arr.length>0 && Math.max(...arr.map(d=>d.raw))<25;
+  const us=rates.u, sc=rates.s.length?rates.s[rates.s.length-1].p:FB.gasStandingP;
+  arr.forEach(d=>{
+    d.kwh = isM3 ? d.raw*FB.m3ToKwh : d.raw;
+    const rate=findRate(us,d.t); const p=rate?rate.p:FB.gasP;
+    d.energyP=d.kwh*p; d.standP=sc; d.totalP=d.energyP+sc;
+  });
+  return { days:arr };
+}
+
+/* ---------- sample data ---------- */
+function demoData(){
+  let seed=7; const rnd=()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const e=[], g=[], now=new Date(), base=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  for(let k=10;k>=1;k--){
+    const day=base-k*864e5, ev=rnd()>.35;
+    for(let i=0;i<48;i++){
+      const h=i/2; let v=.11+rnd()*.05;
+      if(h>=6.5&&h<9) v+=.25+rnd()*.2;
+      if(h>=17&&h<21.5) v+=.55+rnd()*.5;
+      if(h>=12&&h<14) v+=.12*rnd();
+      if(ev&&h>=0&&h<3.5) v+=1.5+rnd()*.3;
+      e.push({consumption:v,interval_start:new Date(day+i*18e5).toISOString()});
+      let m=.012+rnd()*.004; if(h>=6&&h<9) m+=.14; if(h>=16.5&&h<22) m+=.17; g.push({consumption:m*(1+(k%3)*.1),interval_start:new Date(day+i*18e5).toISOString()});
+    }
+  }
+  return { elec:buildElec(e,{u:[],s:[]}), gas:buildGas(g,{u:[],s:[]}), hasGas:true, demo:true };
+}
+
+/* ---------- view model ---------- */
+function compute(){
+  const el=data.elec.days, comp=el.filter(d=>d.n>=44), pool=comp.length?comp:el;
+  const hero=pool[pool.length-1]||null, idx=hero?pool.indexOf(hero):-1;
+  const g=data.gas.days, gc=g.filter(d=>d.n>=44), gp=gc.length?gc:g;
+  view={ hero, prev:idx>0?pool[idx-1]:null, week:hero?pool.slice(Math.max(0,idx-6),idx+1):[], gas:gp[gp.length-1]||null, gweek:gp.slice(-7) };
+}
+function relLabel(key){
+  const today=localKS(new Date()).key, yest=localKS(new Date(Date.now()-864e5)).key;
+  return key===today?"Today so far":key===yest?"Yesterday":"Latest full day";
+}
+
+/* ---------- render: hero + gas (HTML) ---------- */
+function renderHero(){
+  const h=view.hero, el=$("hero");
+  if(!h){ el.innerHTML=`<div class="empty">No readings yet. Octopus usually adds yesterday's usage by the next morning, so check back soon.</div>`; return; }
+  const tot=h.nk+h.dk||1;
+  let delta="";
+  if(view.prev){
+    const d=h.kwh-view.prev.kwh, nm=dName(view.prev.key,{weekday:"long"});
+    delta = Math.abs(d)<0.05 ? `Same as ${nm}` : `${d>0?"▲":"▼"} ${kwhF(Math.abs(d))} kWh <em>${d>0?"more":"less"} than ${nm}</em>`;
+  }
+  const rows=[];
+  if(h.nk>0) rows.push(`<div class="row"><i class="sw" style="background:${COL.night}"></i><span>Night rate</span><span class="p">${h.pn.toFixed(2)}p</span><span class="v">${kwhF(h.nk)} kWh · ${gbp(h.nc)}</span></div>`);
+  if(h.dk>0) rows.push(`<div class="row"><i class="sw" style="background:${COL.day}"></i><span>${h.nk>0?"Day rate":"Standard rate"}</span><span class="p">${h.pd.toFixed(2)}p</span><span class="v">${kwhF(h.dk)} kWh · ${gbp(h.dc)}</span></div>`);
+  const insight = (h.nk>0&&h.dk>0&&h.energyP>0) ? `Day-rate use made up ${pct(h.dc/h.energyP)} of the energy cost${h.dk/tot>.5?", but only "+pct(h.dk/tot)+" of the kWh":""}.` : "";
+  el.innerHTML=`
+    <div>
+      <div class="when">Electricity, ${relLabel(h.key).toLowerCase()}<strong>${dName(h.key,{weekday:"long",day:"numeric",month:"long"})}</strong></div>
+      <div class="big"><b>${kwhF(h.kwh)}</b><span>kWh</span></div>
+      <div class="cost"><b>${gbp(h.totalP)}</b><span>includes ${gbp(h.standP)} standing charge</span></div>
+      ${delta?`<div class="delta">${delta}</div>`:""}
+    </div>
+    <div>
+      <div class="split" role="img" aria-label="Share of electricity used at each rate">
+        ${h.nk>0?`<i style="background:${COL.night};flex:${h.nk}"></i>`:""}${h.dk>0?`<i style="background:${COL.day};flex:${h.dk}"></i>`:""}
+      </div>
+      <div class="rows">${rows.join("")}</div>
+      ${insight?`<p class="insight">${insight}</p>`:""}
+    </div>`;
+}
+function renderGas(){
+  const g=view.gas, el=$("gas");
+  if(!data.hasGas || !g){
+    el.innerHTML=`<div class="head"><h2>Gas</h2></div><div class="empty">${data.hasGas?"No gas readings yet. They usually arrive by the next morning.":"No gas meter on this account."}</div>`; return;
+  }
+  el.innerHTML=`
+    <div class="head"><h2>Gas</h2><span>${relLabel(g.key)==="Yesterday"?"Yesterday":dName(g.key,{weekday:"short",day:"numeric",month:"short"})}</span></div>
+    <div class="gasbig"><b>${kwhF(g.kwh)}</b><span>kWh</span></div>
+    <div class="gascost">${gbp(g.totalP)} including ${gbp(g.standP)} standing charge</div>
+    <div class="chart" id="gasChart"><div class="plot"></div><div class="tip" hidden></div></div>`;
+  bindTip($("gasChart"));
+}
+
+/* ---------- charts (SVG) ---------- */
+function nice(max){
+  for(const s of [.1,.2,.25,.5,1,2,5,10,20,50]) if(max/s<=4) return {step:s,top:Math.ceil(max/s)*s};
+  return {step:100,top:Math.ceil(max/100)*100};
+}
+function roundTop(x,y,w,h,r){ r=Math.min(r,w/2,h); return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+const T=(x,y,txt,o={})=>`<text x="${x}" y="${y}" fill="${o.fill||COL.muted}" font-size="${o.size||12}" font-weight="${o.w||400}" text-anchor="${o.a||"start"}" font-family="inherit">${txt}</text>`;
+function put(wrap, w, h, inner, hits, srTable){
+  wrap.querySelector(".plot").innerHTML=`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${srTable.label}">${inner}${hits}</svg><table class="sr"><caption>${srTable.label}</caption>${srTable.rows}</table>`;
+}
+
+function drawDay(){
+  const wrap=$("dayChart"), d=view.hero; if(!d) { wrap.querySelector(".plot").innerHTML=""; return; }
+  const W=wrap.clientWidth, H=wrap.clientHeight; if(W<60||H<60) return;
+  const m={l:38,r:4,t:24,b:26}, iw=W-m.l-m.r, ih=H-m.t-m.b, bw=iw/48;
+  const maxV=Math.max(0.1,...d.slots.map(s=>s?s.kwh:0)), {step,top}=nice(maxV*1.12);
+  const y=v=>m.t+ih-(v/top)*ih, X=i=>m.l+i*bw;
+  let g="", i;
+  for(let v=0;v<=top+1e-9;v+=step){ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${COL.line}" stroke-width="1"/>`+T(m.l-8,y(v)+4,(+v.toFixed(2)).toString(),{a:"end",size:12}); }
+  // rate bands
+  let runs=[], cur=null;
+  d.slots.forEach((s,k)=>{ const c=!!(s&&s.cheap); if(c){ if(!cur){cur={a:k,b:k,p:s.p}; runs.push(cur);} else cur.b=k; } else cur=null; });
+  runs.forEach((r,n)=>{ g+=`<rect x="${X(r.a)}" y="${m.t}" width="${(r.b-r.a+1)*bw}" height="${ih}" fill="${COL.night}" opacity=".13"/>`;
+    if(n===0||(r.b-r.a)>=4) g+=T(X(r.a)+4,m.t-8,`Night rate ${r.p.toFixed(2)}p`,{fill:COL.night,size:12,w:600}); });
+  const dayRun=(()=>{ let best=null,a=null; for(let k=0;k<=48;k++){ const c=k<48&&d.slots[k]&&!d.slots[k].cheap; if(c&&a===null) a=k; if(!c&&a!==null){ if(!best||k-a>best.len) best={a,len:k-a,p:d.slots[a].p}; a=null; } } return best; })();
+  if(dayRun) g+=T(X(dayRun.a+dayRun.len/2),m.t-8,`Day rate ${dayRun.p.toFixed(2)}p`,{fill:COL.day,size:12,w:600,a:"middle"});
+  // bars
+  let hits="", rows="", peakI=0;
+  d.slots.forEach((s,k)=>{
+    if(s&&s.kwh>(d.slots[peakI]?d.slots[peakI].kwh:0)) peakI=k;
+    const v=s?s.kwh:0, hgt=Math.max(v>0?1.5:0,(v/top)*ih);
+    if(s) g+=`<path d="${roundTop(X(k)+1,y(0)-hgt,bw-2,hgt,3)}" fill="${s.cheap?COL.night:COL.day}"/>`;
+    hits+=`<rect data-i="${k}" x="${X(k)}" y="${m.t}" width="${bw}" height="${ih+10}" fill="transparent"/>`;
+    if(s) rows+=`<tr><td>${slotTime(k)}</td><td>${s.kwh.toFixed(2)} kWh</td><td>${s.p.toFixed(2)}p per kWh</td></tr>`;
+  });
+  const ps=d.slots[peakI];
+  if(ps){ const px=X(peakI)+bw/2, a=peakI<8?"start":peakI>40?"end":"middle", ax=a==="start"?X(peakI):a==="end"?X(peakI)+bw:px;
+    g+=T(ax,Math.max(m.t+10,y(ps.kwh)-7),`Peak ${ps.kwh.toFixed(2)} kWh at ${slotTime(peakI)}`,{fill:COL.ink,size:12,w:600,a}); }
+  [0,6,12,18,24].forEach(h=>{ g+=T(X(h*2),H-8,String(h).padStart(2,"0")+":00",{a:h===0?"start":h===24?"end":"middle",size:12}); });
+  g+=`<rect id="hl" x="0" y="${m.t}" width="${bw}" height="${ih}" fill="#fff" opacity="0"/>`;
+  $("dayHead").textContent=dName(d.key,{weekday:"long",day:"numeric",month:"short"})+" · kWh per half hour";
+  put(wrap,W,H,g,hits,{label:"Electricity used each half hour on "+dName(d.key,{weekday:"long",day:"numeric",month:"long"}),rows:rows});
+  wrap._geo={m,bw,ih};
+}
+
+function drawWeek(){
+  const wrap=$("weekChart"), days=view.week; if(!days||!days.length){ wrap.querySelector(".plot").innerHTML=""; return; }
+  const W=wrap.clientWidth,H=wrap.clientHeight; if(W<60||H<60) return;
+  const m={l:4,r:4,t:22,b:46}, iw=W-m.l-m.r, ih=H-m.t-m.b, slot=iw/7, bw=Math.min(slot*.58,64);
+  const maxV=Math.max(...days.map(d=>d.kwh),1), {top}=nice(maxV*1.08);
+  const y=v=>m.t+ih-(v/top)*ih;
+  const off=7-days.length; // keep newest on the right
+  let g=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="${COL.line}" stroke-width="1.5"/>`, hits="", rows="";
+  days.forEach((d,k)=>{
+    const cx=m.l+(off+k+.5)*slot, x=cx-bw/2, hn=(d.nk/top)*ih, hd=(d.dk/top)*ih, last=k===days.length-1;
+    if(hn>0&&hd>0){ g+=`<rect x="${x}" y="${y(0)-hn}" width="${bw}" height="${hn}" fill="${COL.night}" rx="0"/>`; g+=`<path d="${roundTop(x,y(0)-hn-hd,bw,Math.max(hd-2,1),4)}" fill="${COL.day}"/>`; }
+    else if(hn>0) g+=`<path d="${roundTop(x,y(0)-hn,bw,hn,4)}" fill="${COL.night}"/>`;
+    else if(hd>0) g+=`<path d="${roundTop(x,y(0)-hd,bw,hd,4)}" fill="${COL.day}"/>`;
+    g+=T(cx,y(d.kwh)-7,kwhF(d.kwh),{fill:last?COL.ink:COL.muted,size:12,w:last?600:400,a:"middle"});
+    g+=T(cx,H-26,dName(d.key,{weekday:"short"}),{fill:last?COL.ink:COL.muted,size:13,w:last?600:400,a:"middle"});
+    g+=T(cx,H-8,gbp(d.totalP),{fill:COL.ink,size:13,w:600,a:"middle"});
+    hits+=`<rect data-i="${k}" x="${m.l+(off+k)*slot}" y="0" width="${slot}" height="${H}" fill="transparent"/>`;
+    rows+=`<tr><td>${dName(d.key,{weekday:"long"})}</td><td>${d.kwh.toFixed(1)} kWh</td><td>${gbp(d.totalP)}</td></tr>`;
+  });
+  put(wrap,W,H,g,hits,{label:"Electricity used and cost over the last seven days",rows});
+  wrap._geo={m,slot,off};
+}
+
+function drawGas(){
+  const wrap=$("gasChart"); if(!wrap||!view.gweek||!view.gweek.length) return;
+  const days=view.gweek, W=wrap.clientWidth,H=wrap.clientHeight; if(W<60||H<50) return;
+  const m={l:4,r:4,t:8,b:22}, iw=W-m.l-m.r, ih=H-m.t-m.b, slot=iw/7, bw=Math.min(slot*.58,48);
+  const {top}=nice(Math.max(...days.map(d=>d.kwh),1)*1.05), y=v=>m.t+ih-(v/top)*ih, off=7-days.length;
+  let g=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(0)}" y2="${y(0)}" stroke="${COL.line}" stroke-width="1.5"/>`, hits="", rows="";
+  days.forEach((d,k)=>{
+    const cx=m.l+(off+k+.5)*slot, hgt=Math.max(2,(d.kwh/top)*ih), last=k===days.length-1;
+    g+=`<path d="${roundTop(cx-bw/2,y(0)-hgt,bw,hgt,4)}" fill="${COL.gas}" opacity="${last?1:.55}"/>`;
+    g+=T(cx,H-6,dName(d.key,{weekday:"short"}).slice(0,3),{fill:last?COL.ink:COL.muted,size:12,w:last?600:400,a:"middle"});
+    hits+=`<rect data-i="${k}" x="${m.l+(off+k)*slot}" y="0" width="${slot}" height="${H}" fill="transparent"/>`;
+    rows+=`<tr><td>${dName(d.key,{weekday:"long"})}</td><td>${d.kwh.toFixed(1)} kWh</td><td>${gbp(d.totalP)}</td></tr>`;
+  });
+  put(wrap,W,H,g,hits,{label:"Gas used over the last seven days",rows});
+}
+
+/* ---------- tooltips ---------- */
+function showTip(wrap,html,x,y){
+  const t=wrap.querySelector(".tip"); t.innerHTML=html; t.hidden=false;
+  const w=t.offsetWidth; t.style.left=Math.min(Math.max(x-w/2,0),wrap.clientWidth-w)+"px";
+  t.style.top=Math.max(y-t.offsetHeight-8,0)+"px";
+}
+function hideTips(){ document.querySelectorAll(".tip").forEach(t=>t.hidden=true); const hl=$("hl"); if(hl) hl.setAttribute("opacity",0); }
+function tipFor(wrap,i){
+  if(wrap.id==="dayChart"){
+    const s=view.hero&&view.hero.slots[i]; if(!s) return null;
+    const {m,bw,ih}=wrap._geo, hl=$("hl"); if(hl){ hl.setAttribute("x",m.l+i*bw); hl.setAttribute("opacity",.08); }
+    return {x:m.l+i*bw+bw/2,y:m.t||24,html:`<b>${slotTime(i)}–${slotTime((i+1)%48)}</b><small>${s.kwh.toFixed(2)} kWh at ${s.p.toFixed(2)}p</small><small>${(s.cost).toFixed(1)}p</small>`};
+  }
+  if(wrap.id==="weekChart"){
+    const d=view.week[i]; if(!d) return null; const {m,slot,off}=wrap._geo;
+    return {x:m.l+(off+i+.5)*slot,y:60,html:`<b>${dName(d.key,{weekday:"long",day:"numeric",month:"short"})}</b><small>${kwhF(d.kwh)} kWh · ${gbp(d.totalP)}</small><small>Night ${kwhF(d.nk)} · Day ${kwhF(d.dk)} kWh</small>`};
+  }
+  const d=view.gweek[i]; if(!d) return null; const W=wrap.clientWidth, off=7-view.gweek.length;
+  return {x:4+(off+i+.5)*((W-8)/7),y:30,html:`<b>${dName(d.key,{weekday:"long",day:"numeric",month:"short"})}</b><small>${kwhF(d.kwh)} kWh · ${gbp(d.totalP)}</small>`};
+}
+function bindTip(wrap){
+  if(wrap._bound) return; wrap._bound=true;
+  const on=e=>{ const t=e.target.closest("[data-i]"); if(!t){ hideTips(); return; }
+    const r=tipFor(wrap,+t.dataset.i); if(!r){ hideTips(); return; }
+    document.querySelectorAll(".tip").forEach(x=>x.hidden=true);
+    showTip(wrap,r.html,r.x,wrap.id==="dayChart"?Math.max(r.y,wrap.clientHeight*.35):r.y+40); };
+  wrap.addEventListener("pointermove",on); wrap.addEventListener("pointerdown",on);
+  wrap.addEventListener("pointerleave",hideTips);
+}
+document.addEventListener("pointerdown",e=>{ if(!e.target.closest(".chart")) hideTips(); });
+
+/* ---------- weather (Open-Meteo, no key needed) ---------- */
+const HASH = location.hash;
+const SAMPLE_WX = HASH.includes("sample");
+const DEFAULT_LOC = { lat:54.99, lon:-1.53 };   // Wallsend; change in settings
+let wx=null, wxErr="", viewName="today";
+function loadLoc(){ try{ const l=JSON.parse(localStorage.getItem(LS+"-loc")||"null"); return l&&isFinite(l.lat)&&isFinite(l.lon)?l:DEFAULT_LOC; }catch(e){ return DEFAULT_LOC; } }
+let loc = loadLoc();
+function setLoc(){
+  const lat=parseFloat($("fLat").value), lon=parseFloat($("fLon").value);
+  if(!(lat>=-90&&lat<=90&&lon>=-180&&lon<=180)){ $("fErr").textContent="Enter the weather location as decimal latitude and longitude, like 54.99 and -1.53."; return false; }
+  const changed=lat!==loc.lat||lon!==loc.lon; loc={lat,lon};
+  try{ localStorage.setItem(LS+"-loc",JSON.stringify(loc)); }catch(e){}
+  if(changed){ wx=null; refreshWx(); }
+  return true;
+}
+const addDays=(key,n)=>new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7)-1,+key.slice(8,10)+n)).toISOString().slice(0,10);
+const pad2=n=>String(n).padStart(2,"0");
+
+function sampleWx(){
+  const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[]};
+  for(let d=0;d<3;d++) for(let hr=0;hr<24;hr++){
+    o.time.push(`${addDays(ks.key,d)}T${pad2(hr)}:00`);
+    const t=5+4*Math.sin((hr-9)/24*2*Math.PI), rain=d===0&&hr>=14&&hr<=16;
+    o.temperature_2m.push(+t.toFixed(1)); o.apparent_temperature.push(+(t-3).toFixed(1));
+    o.precipitation_probability.push(rain?80:(d===0&&hr>=12&&hr<14)?35:8); o.precipitation.push(rain?(hr===15?1.2:.4):0);
+    o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.wind_speed_10m.push(14); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
+  }
+  const days=[0,1,2].map(d=>addDays(ks.key,d));
+  return { fetchedAt:new Date(), hourly:o,
+    current:{temperature_2m:6.2,apparent_temperature:3.1,weather_code:3,wind_speed_10m:14,wind_gusts_10m:26},
+    daily:{time:days,weather_code:[63,3,61],temperature_2m_max:[9,8,10],temperature_2m_min:[3,2,4],sunrise:days.map(k=>k+"T08:02"),sunset:days.map(k=>k+"T15:47"),precipitation_probability_max:[80,40,70]} };
+}
+async function fetchWx(){
+  if(SAMPLE_WX){ wx=sampleWx(); return; }
+  const u="https://api.open-meteo.com/v1/forecast?latitude="+loc.lat+"&longitude="+loc.lon
+    +"&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m"
+    +"&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
+    +"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
+    +"&wind_speed_unit=mph&timezone=Europe%2FLondon&forecast_days=3";
+  const r=await fetch(u); if(!r.ok) throw new Error("HTTP "+r.status);
+  const j=await r.json(); if(!j.hourly) throw new Error("No forecast returned"); j.fetchedAt=new Date(); wx=j;
+}
+async function refreshWx(){
+  try{ await fetchWx(); wxErr=""; }
+  catch(e){ console.error(e); wxErr = wx ? "" : "Couldn't load the forecast. Check the internet connection. It will try again shortly."; }
+  renderNow(); renderVerdict(); drawHour();
+}
+const WX_TEXT=c=>c===0?"Clear":c===1?"Mostly clear":c===2?"Partly cloudy":c===3?"Cloudy":(c===45||c===48)?"Fog":(c>=51&&c<=55)?"Drizzle":(c===56||c===57)?"Freezing drizzle":c===61?"Light rain":c===63?"Rain":c===65?"Heavy rain":(c===66||c===67)?"Freezing rain":c===71?"Light snow":c===73?"Snow":c===75?"Heavy snow":c===77?"Snow grains":c===80?"Light showers":c===81?"Showers":c===82?"Heavy showers":(c===85||c===86)?"Snow showers":c===95?"Thunderstorm":c>=96?"Thunderstorm with hail":"Unsettled";
+function wIcon(c,day){
+  const cloud='<path d="M6.5 18.5h10.2a3.8 3.8 0 0 0 .5-7.57A5.2 5.2 0 0 0 7.2 9.9 4.3 4.3 0 0 0 6.5 18.5z"/>';
+  const up=`<g transform="translate(0 -3)">${cloud}</g>`;
+  const sun='<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>';
+  const moon='<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>';
+  if(c===0||c===1) return day?sun:moon;
+  if(c===2) return day?'<circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><g transform="translate(4 5) scale(.8)">'+cloud+'</g>':'<g transform="translate(0 1)">'+cloud+'</g>';
+  if(c===3) return '<g transform="translate(0 1)">'+cloud+'</g>';
+  if(c===45||c===48) return '<path d="M4 9h16M6 13h12M4 17h16"/>';
+  if((c>=71&&c<=77)||c===85||c===86) return up+'<circle cx="8" cy="18.5" r=".6"/><circle cx="12" cy="20.5" r=".6"/><circle cx="16" cy="18.5" r=".6"/>';
+  if(c>=95) return up+'<path d="M12.5 14.5l-2.5 3.5h3l-1.5 3.5"/>';
+  return up+'<path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3"/>';
+}
+function iconSvg(c,day){ return `<svg class="wi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${wIcon(c,day)}</svg>`; }
+function isDay(t){ const d=wx.daily, i=d.time.indexOf(t.slice(0,10)); if(i<0) return true; return t>=d.sunrise[i]&&t<d.sunset[i]; }
+
+/* next-12-hours analysis */
+function wxD(){
+  if(!wx) return null;
+  const h=wx.hourly, ks=localKS(new Date()), cur=`${ks.key}T${pad2(Math.floor(ks.slot/2))}:00`;
+  let i0=h.time.findIndex(t=>t>=cur); if(i0<0) i0=0;
+  const idx=[]; for(let k=0;k<12&&i0+k<h.time.length;k++) idx.push(i0+k);
+  const P=i=>h.precipitation_probability[i]||0, MM=i=>h.precipitation[i]||0, hh=i=>h.time[i].slice(11,16);
+  const endOf=i=>pad2((+h.time[i].slice(11,13)+1)%24)+":00";
+  const wet=i=>(P(i)>=50&&MM(i)>=.1)||MM(i)>=.4;
+  const wins=[]; let c2=null;
+  idx.forEach(i=>{ if(wet(i)){ if(c2&&i-c2.b<=2) c2.b=i; else { c2={a:i,b:i}; wins.push(c2); } } });
+  const wetIdx=idx.filter(wet), peak=wetIdx.reduce((b,i)=>MM(i)>(b===null?-1:MM(b))?i:b,null);
+  const maxP=Math.max(...idx.map(P)), peakP=idx.find(i=>P(i)===maxP);
+  const feels=idx.map(i=>h.apparent_temperature[i]), fmin=Math.min(...feels), fmax=Math.max(...feels);
+  const gust=Math.max(...idx.map(i=>h.wind_gusts_10m[i]||0)), gustI=idx.find(i=>(h.wind_gusts_10m[i]||0)===gust);
+  return { h, idx, P, MM, hh, endOf, wet, wins, peak, maxP, peakP, fmin, fmax, gust, gustI, n:idx.length };
+}
+function umbrella(d){
+  const lab=w=>`${d.hh(w.a)}–${d.endOf(w.b)}`;
+  if(d.wins.length){
+    const mm=d.MM(d.peak), word=mm<.5?"Light rain":mm<4?"Rain":"Heavy rain", now=d.wins[0].a===d.idx[0];
+    const sub = now ? `Raining now, easing by ${d.endOf(d.wins[0].b)}` : `${word} ${d.wins.slice(0,2).map(lab).join(" and ")}`;
+    return {state:"Yes",cap:"Take one",sub};
+  }
+  if(d.maxP>=30) return {state:"Maybe",cap:"Pack one",sub:`${d.maxP}% chance around ${d.hh(d.peakP)}. Keep one handy.`};
+  return {state:"No",cap:"Not needed",sub:`Dry for the next ${d.n} hours`};
+}
+function wear(d,umb){
+  const f=Math.round(d.fmin), top=Math.round(d.fmax);
+  let t,s,kind;
+  if(d.fmin<3){ kind="winter"; t="Winter coat"; s="Add a hat and gloves"; }
+  else if(d.fmin<8){ kind="warm"; t="Warm coat"; s=`Feels like ${f}° at coldest, ${top}° at best`; }
+  else if(d.fmin<13){ kind="jacket"; t="Jacket"; s=`Feels like ${f}° at coldest, ${top}° at best`; }
+  else if(d.fmin<18){ kind="light"; t="Light jacket"; s=`Feels like ${f}° to ${top}°. A jumper may do.`; }
+  else { kind="none"; t="No jacket"; s=`Feels like ${f}° to ${top}°`; }
+  if(umb.state==="Yes"&&d.fmin>=8){ kind="rain"; t="Waterproof jacket"; }
+  return {t,s,kind};
+}
+
+/* icon art: a simple figure dressed for the weather, and an umbrella that shows whether to take one */
+function wearArt(kind){
+  const skin="#E8C9A9", pants="#3A4468", ink="#0B0F1C", cream="#EEF1FA";
+  const C={winter:"#E8735A",warm:"#D9A441",jacket:"#2FA39B",light:"#7FB88F",none:cream,rain:"#F2C230"}[kind];
+  const len={winter:62,warm:68,jacket:50,light:46,none:44,rain:64}[kind];
+  const armH=kind==="none"?22:48, dark='stroke="#000" stroke-opacity=".25"';
+  let s=`<ellipse cx="60" cy="153" rx="28" ry="4" fill="#000" opacity=".25"/>`;
+  s+=`<rect x="44" y="96" width="14" height="52" rx="6" fill="${pants}"/><rect x="62" y="96" width="14" height="52" rx="6" fill="${pants}"/>`;
+  s+=`<rect x="41" y="142" width="19" height="9" rx="4.5" fill="${cream}"/><rect x="60" y="142" width="19" height="9" rx="4.5" fill="${cream}"/>`;
+  if(kind==="none") s+=`<rect x="22" y="58" width="16" height="48" rx="8" fill="${skin}"/><rect x="82" y="58" width="16" height="48" rx="8" fill="${skin}"/>`;
+  s+=`<rect x="22" y="58" width="16" height="${armH}" rx="8" fill="${C}"/><rect x="82" y="58" width="16" height="${armH}" rx="8" fill="${C}"/>`;
+  s+=`<rect x="36" y="54" width="48" height="${len}" rx="${len>58?16:14}" fill="${C}"/>`;
+  const hy=kind==="rain"?37:34;
+  if(kind==="rain") s+=`<circle cx="60" cy="35" r="23" fill="${C}"/>`;
+  s+=`<circle cx="60" cy="${hy}" r="${kind==="rain"?15:17}" fill="${skin}"/>`;
+  if(kind==="none") s+=`<rect x="47" y="${hy-5}" width="12" height="8" rx="3.5" fill="${ink}"/><rect x="61" y="${hy-5}" width="12" height="8" rx="3.5" fill="${ink}"/><path d="M59 ${hy-2}h2" stroke="${ink}" stroke-width="2"/>`;
+  else s+=`<circle cx="54" cy="${hy-1}" r="1.8" fill="${ink}"/><circle cx="66" cy="${hy-1}" r="1.8" fill="${ink}"/>`;
+  s+=`<path d="M55 ${hy+6}q5 4 10 0" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+  if(kind==="winter"){
+    s+=`<path d="M36 76h48M36 94h48M36 112h48" ${dark} stroke-width="2" fill="none"/>`;
+    s+=`<path d="M43 28A17 17 0 0 1 77 28Z" fill="${cream}"/><rect x="42" y="22" width="36" height="7" rx="3.5" fill="${C}"/><circle cx="60" cy="14" r="5" fill="${cream}"/>`;
+    s+=`<rect x="40" y="48" width="40" height="11" rx="5.5" fill="${cream}"/><rect x="66" y="52" width="10" height="28" rx="5" fill="${cream}"/>`;
+    s+=`<circle cx="30" cy="108" r="8" fill="${cream}"/><circle cx="90" cy="108" r="8" fill="${cream}"/>`;
+  } else if(kind==="warm"){
+    s+=`<path d="M48 54l12 15 12-15" ${dark} stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="60" cy="82" r="2" fill="#000" opacity=".35"/><circle cx="60" cy="98" r="2" fill="#000" opacity=".35"/><circle cx="60" cy="114" r="2" fill="#000" opacity=".35"/>`;
+    s+=`<rect x="44" y="49" width="32" height="9" rx="4.5" fill="${cream}"/>`;
+  } else if(kind==="jacket"||kind==="light"){
+    if(kind==="light") s+=`<path d="M52 54l8 13 8-13z" fill="${cream}"/>`;
+    s+=`<path d="M60 ${kind==="light"?67:56}v${kind==="light"?29:50}" ${dark} stroke-width="2.5" fill="none"/><path d="M44 90h10M66 90h10" ${dark} stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  } else if(kind==="rain"){
+    s+=`<path d="M60 52v66" ${dark} stroke-width="2.5" fill="none"/><path d="M44 96h10M66 96h10" ${dark} stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
+}
+function umbrellaArt(state){
+  const blue="#5B8CFF", cream="#EEF1FA";
+  const handle=(c,y)=>`<path d="M60 ${y}v${124-y}a9 9 0 0 1-18 0" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  let s;
+  if(state==="Yes"){
+    s=`<path d="M10 72A50 50 0 0 1 110 72Q97 61 85 72Q72 61 60 72Q48 61 35 72Q22 61 10 72Z" fill="${blue}"/>
+       <path d="M60 22L35 72M60 22V72M60 22L85 72" stroke="#000" stroke-opacity=".2" stroke-width="2" fill="none"/>
+       <path d="M60 22v-9" stroke="${cream}" stroke-width="4" stroke-linecap="round"/>${handle(cream,72)}
+       <g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 90l-4 12M32 100l-4 12M88 96l-4 12M104 88l-4 12M76 126l-4 12M24 128l-4 12M100 124l-4 12"/></g>`;
+  } else {
+    const no=state==="No", fill=no?"#3B4672":blue, hc=no?"#6B77A3":cream;
+    s=`<g transform="rotate(14 60 80)"><path d="M60 14C48 34 45 66 51 104H69C75 66 72 34 60 14Z" fill="${fill}"/>
+       <path d="M60 14V104" stroke="#000" stroke-opacity=".2" stroke-width="2"/>
+       <rect x="50" y="86" width="20" height="7" rx="3.5" fill="${hc}" opacity=".9"/>${handle(hc,104)}</g>`;
+    if(no) s+=`<path d="M26 138L94 22" stroke="#0B0F1C" stroke-width="13" stroke-linecap="round"/><path d="M26 138L94 22" stroke="#98A2C0" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
+}
+function renderVerdict(){
+  const el=$("verdictCard"), d=wxD();
+  if(!d){ el.innerHTML=`<div class="head"><h2>Before you go</h2></div><div class="empty">${wxErr||"Loading the forecast…"}</div>`; return; }
+  const um=umbrella(d), w=wear(d,um), c=wx.current||{}, ks=localKS(new Date());
+  const cur = c.temperature_2m!=null ? `${iconSvg(c.weather_code,isDay(d.h.time[d.idx[0]]))}${Math.round(c.temperature_2m)}° ${WX_TEXT(c.weather_code).toLowerCase()}, feels like ${Math.round(c.apparent_temperature)}°` : "";
+  const windy = d.gust>=30 ? `Gusts up to ${Math.round(d.gust)} mph around ${d.hh(d.gustI)}${um.state==="Yes"?", so a hood beats a brolly":""}.` : "";
+  const stale = wxErr ? "" : (wx.fetchedAt&&Date.now()-wx.fetchedAt>40*60*1000 ? `Forecast from ${hhmm(wx.fetchedAt)}.` : "");
+  el.innerHTML=`
+    <div class="head"><h2>Before you go</h2><span>${cur}</span></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
+      <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div><div class="s">${um.sub}</div></div>
+    </div>
+    ${(windy||stale)?`<div class="wline">${windy} <em>${stale}</em></div>`:""}
+    <div class="credit">Weather data by Open-Meteo.com</div>`;
+}
+
+/* left card: clock, date, sun, energy glance */
+function rateNow(){
+  const h=view&&view.hero; if(!h) return null;
+  const ch=h.slots.map(s=>!!(s&&s.cheap)); if(!ch.some(Boolean)||ch.every(Boolean)) return null;
+  const ks=localKS(new Date()).slot, nowC=ch[ks]; let k=ks;
+  for(let c=0;c<48;c++){ k=(k+1)%48; if(ch[k]!==nowC) break; }
+  const s=h.slots[ks]||h.slots.find(x=>x&&x.cheap===nowC);
+  return { cheap:nowC, until:slotTime(k), p:s?s.p:(nowC?h.pn:h.pd) };
+}
+function renderNow(){
+  const el=$("nowCard"); if(!el) return;
+  const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
+  let sun="", tom="";
+  if(wx){ const d=wx.daily;
+    sun=`Sunrise ${d.sunrise[0].slice(11,16)}, sunset ${d.sunset[0].slice(11,16)}`;
+    if(d.time.length>1){ const pr=d.precipitation_probability_max[1];
+      tom=`Tomorrow: ${Math.round(d.temperature_2m_min[1])} to ${Math.round(d.temperature_2m_max[1])}°, ${WX_TEXT(d.weather_code[1]).toLowerCase()}${pr>=30?", "+pr+"% chance of rain":""}`; } }
+  const rn=rateNow(), h=view&&view.hero; let g="";
+  if(tom) g+=`<div class="l">${tom}</div>`;
+  if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
+  if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
+  el.innerHTML=`<div><div class="bigclock">${hhmm(n)}</div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${g?`<div class="glance">${g}</div>`:""}`;
+}
+
+/* hourly chart: feels-like line, actual dashed, rain-chance bars */
+function drawHour(){
+  const wrap=$("hourChart"), d=wxD(); if(!wrap) return;
+  if(!d){ wrap.querySelector(".plot").innerHTML=""; return; }
+  const W=wrap.clientWidth, H=wrap.clientHeight; if(W<60||H<110) return;
+  const h=d.h, idx=d.idx, n=idx.length, m={l:50,r:8}, iw=W-m.l-m.r, cw=iw/n;
+  const iconH=42, axisH=24, body=H-iconH-axisH-8, tH=Math.round(body*.56), gapY=14, rH=body-tH-gapY, tTop=iconH, rTop=iconH+tH+gapY;
+  const feels=idx.map(i=>h.apparent_temperature[i]), temps=idx.map(i=>h.temperature_2m[i]);
+  const lo=Math.floor(Math.min(...feels,...temps)-1), hi=Math.ceil(Math.max(...feels,...temps)+1);
+  const yt=v=>tTop+tH-((v-lo)/(hi-lo))*tH, cx=k=>m.l+(k+.5)*cw;
+  let g="";
+  [lo,hi].forEach(v=>{ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yt(v)}" y2="${yt(v)}" stroke="${COL.line}"/>`+T(m.l-8,yt(v)+4,v+"°",{a:"end"}); });
+  g+=`<polyline points="${temps.map((v,k)=>cx(k)+","+yt(v)).join(" ")}" fill="none" stroke="${COL.muted}" stroke-width="2" stroke-dasharray="5 5" stroke-linejoin="round"/>`;
+  g+=`<polyline points="${feels.map((v,k)=>cx(k)+","+yt(v)).join(" ")}" fill="none" stroke="${COL.ink}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  let rows="";
+  idx.forEach((i,k)=>{
+    const dayOk=isDay(h.time[i]), p=d.P(i), bh=Math.max(p>0?2:0,p/100*rH), w=d.wet(i);
+    if(k%3===0){
+      g+=`<circle cx="${cx(k)}" cy="${yt(feels[k])}" r="4" fill="${COL.ink}" stroke="${COL.card}" stroke-width="2"/>`;
+      g+=T(cx(k),yt(feels[k])-10,Math.round(feels[k])+"°",{fill:COL.ink,w:600,size:13,a:"middle"});
+      g+=`<g fill="none" stroke="${COL.muted}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="translate(${cx(k)-14} 4) scale(1.17)">${wIcon(h.weather_code[i],dayOk)}</g>`;
+      g+=T(cx(k),H-6,k===0?"Now":d.hh(i),{a:"middle",size:12,fill:k===0?COL.ink:COL.muted,w:k===0?600:400});
+    }
+    if(bh>0) g+=`<path d="${roundTop(cx(k)-cw/2+2,rTop+rH-bh,cw-4,bh,3)}" fill="${COL.rain||"#5B8CFF"}" opacity="${w?1:.4}"/>`;
+    rows+=`<tr><td>${d.hh(i)}</td><td>${Math.round(feels[k])}° feels like</td><td>${p}% rain, ${d.MM(i).toFixed(1)} mm</td></tr>`;
+  });
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${rTop+rH}" y2="${rTop+rH}" stroke="${COL.line}" stroke-width="1.5"/>`;
+  g+=T(m.l-8,rTop+10,"100%",{a:"end"})+T(m.l-8,rTop+rH,"0%",{a:"end"});
+  if(d.peak!==null){ const k=idx.indexOf(d.peak), bh=d.P(d.peak)/100*rH; g+=T(cx(k),Math.max(rTop-2,rTop+rH-bh-6),d.MM(d.peak).toFixed(1)+" mm",{fill:COL.ink,w:600,size:12,a:k>n-3?"end":"middle"}); }
+  put(wrap,W,H,g,"",{label:"Forecast for the next 12 hours: feels-like temperature and chance of rain",rows});
+}
+
+/* tabs */
+function setView(v){
+  viewName=v; $("viewToday").hidden=v!=="today"; $("viewEnergy").hidden=v!=="energy";
+  $("app").classList.toggle("v-today",v==="today"); $("app").classList.toggle("v-energy",v==="energy");
+  $("tabToday").setAttribute("aria-selected",v==="today"); $("tabEnergy").setAttribute("aria-selected",v==="energy");
+  hideTips(); requestAnimationFrame(draw);
+}
+
+/* ---------- orchestration ---------- */
+function draw(){ drawDay(); drawWeek(); drawGas(); drawHour(); }
+function render(){ compute(); renderHero(); renderGas(); renderNow(); draw(); }
+function setStatus(kind,text){ const s=$("status"); s.className="status "+kind; $("statusText").textContent=text; }
+function showNote(msg){ $("noteText").textContent=msg; $("note").hidden=!msg; }
+const hhmm = d => d.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+
+function explain(e){
+  if(e&&(e.status===401||e.status===403||e.status===404)) return "Octopus didn't accept the API key or account number. Check them in settings.";
+  if(e&&e.message&&!/^HTTP|Failed to fetch|NetworkError|Load failed/.test(e.message)) return e.message;
+  return "Couldn't reach Octopus. Check the tablet's internet connection. It will try again shortly.";
+}
+async function refresh(){
+  if(!cfg){ openSheet(); return; }
+  setStatus("load",cfg.demo?"Sample data":"Updating…");
+  try{
+    data = cfg.demo ? demoData() : await fetchData();
+    lastOk=new Date(); render(); showNote("");
+    setStatus(cfg.demo?"demo":"ok", cfg.demo?"Sample data":"Updated "+hhmm(lastOk));
+  }catch(e){
+    console.error(e);
+    showNote(explain(e));
+    setStatus("err", lastOk?"Showing data from "+hhmm(lastOk):"Not connected");
+    if(data) render();
+  }
+}
+
+/* ---------- setup sheet ---------- */
+function openSheet(){
+  $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
+  $("fLat").value=loc.lat; $("fLon").value=loc.lon; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+}
+function closeSheet(){ $("sheet").hidden=true; }
+$("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const key=$("fKey").value.trim()||(cfg&&cfg.key)||"", acct=$("fAcct").value.trim().toUpperCase();
+  if(!key||!/^A-[0-9A-Z]+$/.test(acct)){ $("fErr").textContent="Enter your API key and an account number like A-1234ABCD."; return; }
+  if(!setLoc()) return;
+  cfg={key,acct,mpan:$("fMpan").value.trim(),mprn:$("fMprn").value.trim(),demo:false}; saveCfg(cfg); data=null; closeSheet(); refresh();
+};
+$("bDemo").onclick=()=>{ if(!setLoc()) return; cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
+$("bForget").onclick=()=>{ saveCfg(null); cfg=null; data=null; lastOk=null; setStatus("load","Not connected"); $("hero").innerHTML=""; $("gas").innerHTML=""; showNote(""); openSheet(); };
+
+/* ---------- clock, dimming, resize ---------- */
+function tick(){
+  const n=new Date();
+  $("clock").textContent=hhmm(n);
+  $("dateNow").textContent=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
+  const h=+new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false}).format(n)%24;
+  $("app").classList.toggle("dim",h>=22||h<6);
+  const mk=hhmm(n); if(mk!==lastMinute){ lastMinute=mk; renderNow(); }
+}
+let lastMinute="";
+setInterval(tick,15000);
+["dayChart","weekChart"].forEach(id=>bindTip($(id)));
+let rt; new ResizeObserver(()=>{ clearTimeout(rt); rt=setTimeout(draw,80); }).observe(document.body);
+window.addEventListener("orientationchange",()=>setTimeout(draw,250));
+setInterval(()=>{ if(cfg) refresh(); },30*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) return;
+  if(cfg&&(!lastOk||Date.now()-lastOk>10*60*1000)) refresh();
+  if(!wx||Date.now()-wx.fetchedAt>10*60*1000) refreshWx(); });
+setInterval(refreshWx,15*60*1000);
+$("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
+let lastTouch=Date.now();
+["pointerdown","keydown"].forEach(e=>document.addEventListener(e,()=>{ lastTouch=Date.now(); }));
+setInterval(()=>{ if(viewName==="energy"&&Date.now()-lastTouch>120000) setView("today"); },10000);
+
+/* ---------- start ---------- */
+cfg = HASH.includes("demo") ? {demo:true} : loadCfg();
+tick(); renderNow(); renderVerdict();
+setView(HASH.includes("energy") ? "energy" : "today");
+refreshWx();
+refresh();
+</script>
+</body>
+</html>
