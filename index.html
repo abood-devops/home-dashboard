@@ -853,7 +853,7 @@ function setView(v){
 }
 
 /* ---------- living background (original artwork, drawn in code) ---------- */
-const OV=Object.fromEntries((HASH.match(/\b[wts]=\w+/g)||[]).map(x=>x.split("=")));
+const OV=Object.fromEntries((HASH.match(/\b[wtsm]=\w+/g)||[]).map(x=>x.split("=")));
 const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 function loadFx(){ try{ return localStorage.getItem(LS+"-fx")!=="off"; }catch(e){ return true; } }
 let FXpref=loadFx(), FX=FXpref&&!RM, sceneSig="";
@@ -862,30 +862,40 @@ function mixc(a,b,t){ const A=hx(a),B=hx(b); return "#"+A.map((v,i)=>Math.round(
 function rngf(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 function seasonNow(){ if(OV.s) return OV.s; const m=+localKS(new Date()).key.slice(5,7); return m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter"; }
 function wClass(c){ if(c<=1) return "clear"; if(c===2) return "partly"; if(c===3) return "cloudy"; if(c===45||c===48) return "fog"; if(c>=51&&c<=57) return "drizzle"; if((c>=61&&c<=67)||(c>=80&&c<=82)) return "rain"; if((c>=71&&c<=77)||c===85||c===86) return "snow"; if(c>=95) return "storm"; return "cloudy"; }
+function phaseW(mins,rise,set){
+  const a=mins-rise, b=mins-set;
+  if(mins<rise+60) return a<=-60?{night:1}: a<=0?{night:1-(a+60)/60,dawn:(a+60)/60}:{dawn:1-a/60,day:a/60};
+  if(mins<set-60) return {day:1};
+  return b<=0?{day:1-(b+60)/60,dusk:(b+60)/60}: b<60?{dusk:1-b/60,night:b/60}:{night:1};
+}
+function pmix(map,W){ const k=Object.keys(W).filter(p=>W[p]>0); return k.length<2?map[k[0]]:mixc(map[k[0]],map[k[1]],W[k[1]]); }
+function pnum(map,W){ return Object.keys(W).reduce((a,p)=>a+W[p]*map[p],0); }
 function sceneState(){
-  const n=new Date(), ks=localKS(n), mins=ks.slot*30+n.getUTCMinutes()%30, toM=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+  const n=new Date(), ks=localKS(n), mins=OV.m!=null?+OV.m:ks.slot*30+n.getUTCMinutes()%30, toM=t=>+t.slice(0,2)*60+ +t.slice(3,5);
   let rise=480,set=960; if(wx&&wx.daily&&wx.daily.sunrise){ rise=toM(wx.daily.sunrise[0].slice(11,16)); set=toM(wx.daily.sunset[0].slice(11,16)); }
-  let phase=(mins<rise-40||mins>set+40)?"night":mins<=rise+40?"dawn":mins>=set-40?"dusk":"day";
-  if(OV.t) phase=OV.t;
+  let W=phaseW(mins,rise,set);
+  if(OV.t) W={[OV.t]:1};
+  const phase=Object.keys(W).reduce((a,b)=>W[b]>W[a]?b:a), nw=W.night||0;
   const code=wx&&wx.current?wx.current.weather_code:2, wc=OV.w||wClass(code);
-  return { phase, wc, heavy:!OV.w&&[65,67,82,75,86].includes(code), season:seasonNow(), sunT:Math.min(1,Math.max(0,(mins-rise)/(set-rise))), temp:wx&&wx.current?wx.current.temperature_2m:8 };
+  return { phase, W, nw, mq:Math.floor(mins/5), wc, heavy:!OV.w&&[65,67,82,75,86].includes(code), season:seasonNow(), sunT:Math.min(1,Math.max(0,(mins-rise)/(set-rise))), temp:wx&&wx.current?wx.current.temperature_2m:8 };
 }
 const SKY={day:["#5C8DB8","#E6D9C4"],dawn:["#4F5B8A","#F2C29B"],dusk:["#2F3566","#F0A777"],night:["#070D22","#2A3C6B"]};
 const HILL={spring:["#A9C9A4","#8DB58F","#6C9A7C","#486F5C"],summer:["#9DC09A","#7BA987","#5A8E72","#3A6B58"],autumn:["#D7BE98","#C4966A","#9C7050","#5C4838"],winter:["#E3EAF2","#CDD9E6","#A9BCCF","#6F8499"]};
 const TREE={spring:"#35634F",summer:"#2B5944",autumn:"#3A5240",winter:"#3B5263"};
 function scenePal(st){
   const g={clear:0,partly:.2,cloudy:.45,fog:.55,drizzle:.5,rain:.65,snow:.45,storm:.75}[st.wc];
-  const greyc={day:"#8793A2",dawn:"#6A6C80",dusk:"#5F6078",night:"#1A2134"}[st.phase];
-  const tint={day:["#FFFFFF",0],dawn:["#E8906C",.12],dusk:["#E8906C",.14],night:["#0A1230",.62]}[st.phase];
-  const tf=c=>mixc(c,tint[0],tint[1]);
-  const bot=mixc(SKY[st.phase][1],greyc,g*.85), top=mixc(SKY[st.phase][0],greyc,g);
+  const W=st.W;
+  const greyc=pmix({day:"#8793A2",dawn:"#6A6C80",dusk:"#5F6078",night:"#1A2134"},W);
+  const tintC=pmix({day:"#FFFFFF",dawn:"#E8906C",dusk:"#E8906C",night:"#0A1230"},W), tintA=pnum({day:0,dawn:.12,dusk:.14,night:.62},W);
+  const tf=c=>mixc(c,tintC,tintA);
+  const bot=mixc(pmix({day:SKY.day[1],dawn:SKY.dawn[1],dusk:SKY.dusk[1],night:SKY.night[1]},W),greyc,g*.85), top=mixc(pmix({day:SKY.day[0],dawn:SKY.dawn[0],dusk:SKY.dusk[0],night:SKY.night[0]},W),greyc,g);
   const hz=[.6,.4,.2,.05];
   const L=HILL[st.season].map((c,i)=>tf(mixc(mixc(c,greyc,g*.3),bot,hz[i])));
   const T=tf(mixc(TREE[st.season],greyc,g*.3));
   return { top, bot, mid:mixc(top,bot,.55), hills:L, haze:bot, g,
     treeFar:mixc(L[0],T,.22), treeMid:mixc(L[1],T,.4), treeNear:mixc(L[2],T,.6), treeFore:mixc(L[3],T,.72),
-    cloud:st.phase==="night"?mixc("#3A4868",greyc,g*.3):st.phase==="day"?mixc("#FFFFFF",greyc,g*.8):mixc("#FFE3CF",greyc,g*.5),
-    sun:st.phase==="day"?"#FFF1C4":"#FFBE86", rain:st.phase==="night"?"#9FB4E0":"#EAF2FF", fog:st.phase==="night"?"#6D7893":"#E9EEF3" };
+    cloud:mixc(pmix({day:"#FFFFFF",dawn:"#FFE3CF",dusk:"#FFE3CF",night:"#3A4868"},W),greyc,g*(.3+.5*(1-st.nw)*(W.day||0))),
+    sun:pmix({day:"#FFF1C4",dawn:"#FFBE86",dusk:"#FFBE86",night:"#FFBE86"},W), rain:pmix({day:"#EAF2FF",dawn:"#EAF2FF",dusk:"#EAF2FF",night:"#9FB4E0"},W), fog:pmix({day:"#E9EEF3",dawn:"#E9EEF3",dusk:"#E9EEF3",night:"#6D7893"},W) };
 }
 function hillPath(rn,base,amp,f1,f2){ const p1=rn()*6,p2=rn()*6, y=x=>base+amp*(Math.sin(x/f1+p1)+.5*Math.sin(x/f2+p2)); let d="M-20,900"; for(let x=-20;x<=1620;x+=20) d+=`L${x},${y(x).toFixed(1)}`; return {d:d+"L1620,900Z",y}; }
 function pine(x,y,h,c){
@@ -913,7 +923,7 @@ function particles(st,P){
   return s;
 }
 function buildScene(st){
-  const P=scenePal(st), rn=rngf(21), night=st.phase==="night", H=P.hills;
+  const P=scenePal(st), rn=rngf(21), night=st.nw>.5, H=P.hills;
   const farH=hillPath(rn,500,34,230,97), midH=hillPath(rn,590,44,310,120), nearH=hillPath(rn,745,38,260,90);
   const sx=1600*(.12+.76*st.sunT), sy=430-300*Math.sin(Math.PI*st.sunT);
   const vis={clear:1,partly:.9,cloudy:.3,fog:.25,drizzle:.12,rain:.05,snow:.18,storm:0}[st.wc];
@@ -927,10 +937,10 @@ function buildScene(st){
     <radialGradient id="vg" cx=".5" cy=".42" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
     <filter id="grn" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.3 0 0 0 -.3"/></filter></defs>
     <rect width="1600" height="900" fill="url(#sg)"/>
-    <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(({dawn:.5,dusk:.55,day:.16,night:.07})[st.phase]*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
-  if(night&&["clear","partly"].includes(st.wc)){ const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; }
-  if(!night) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${vis}"/>`;
-  else s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22).toFixed(2)}"/><circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${vis}"/>`;
+    <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(pnum({dawn:.5,dusk:.55,day:.16,night:.07},st.W)*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
+  if(st.nw>.05&&["clear","partly"].includes(st.wc)){ s+=`<g opacity="${Math.min(1,st.nw*1.3).toFixed(2)}">`; const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; s+="</g>"; }
+  if(st.nw<.98) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55*(1-st.nw)).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${(vis*(1-st.nw)).toFixed(2)}"/>`;
+  if(st.nw>.02) s+=`<circle cx="480" cy="300" r="150" fill="url(#glow)" opacity="${(vis*.22*st.nw).toFixed(2)}"/><circle cx="480" cy="300" r="30" fill="#EEEADA" opacity="${(vis*st.nw).toFixed(2)}"/>`;
   const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
   for(let i=0;i<nc;i++){ const w=380+rc()*420, y=110+rc()*230, dur=170+rc()*170, dl=rc()*dur;
     s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-600,${y.toFixed(0)})" opacity="${st.wc==="partly"?.8:.95}">${cloudShape(w)}</g></g>`; }
@@ -954,7 +964,7 @@ function buildScene(st){
 }
 function updateScene(force){
   const el=$("scene"); if(!el) return;
-  const st=sceneState(), sig=[st.phase,st.wc,st.heavy,st.season,Math.round(st.sunT*20),st.temp<12,FX].join("|");
+  const st=sceneState(), sig=[st.phase,st.mq,st.wc,st.heavy,st.season,Math.round(st.sunT*20),st.temp<12,FX].join("|");
   if(!force&&sig===sceneSig) return; sceneSig=sig;
   el.innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${buildScene(st)}</svg>`+(st.wc==="storm"&&FX?'<div class="flash"></div>':"");
 }
