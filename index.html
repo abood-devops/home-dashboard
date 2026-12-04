@@ -149,6 +149,10 @@ main[hidden]{display:none}
 .alert.yellow{background:rgba(236,190,50,.22);border-color:rgba(236,190,50,.6)}
 .alert.amber{background:rgba(240,140,40,.26);border-color:rgba(240,140,40,.7)}
 .alert.red{background:rgba(220,60,60,.3);border-color:rgba(230,80,80,.8)}
+.periods{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:.4rem 0}
+.per h3{margin:0 0 .4rem;font-size:1rem;font-weight:700}
+.pr2{display:grid;grid-template-columns:5.2rem 1fr auto;gap:.5rem;font-size:.95rem;line-height:1.5}.pr2 span{color:var(--muted)}.pr2 b{font-weight:600;text-align:right}
+.pj{margin-top:.4rem;font-size:.9rem;color:var(--muted);line-height:1.3}.pj b{color:var(--ink);font-weight:700}
 .rnow{display:flex;gap:.6rem;align-items:center;margin-bottom:.7rem;font-size:1.05rem}.rnow .p{color:var(--muted);margin-left:auto}
 .wline{margin-top:.8rem;font-size:1.05rem;line-height:1.35}
 .wline em{color:var(--muted);font-style:normal}
@@ -454,8 +458,8 @@ async function fetchData(){
   const el = pickPoint(acc,"electricity",cfg.mpan) || pickPoint(acc,"electricity");
   const gs = pickPoint(acc,"gas",cfg.mprn) || pickPoint(acc,"gas");
   if(!el) throw new Error("No active electricity meter on this account.");
-  const from=new Date(Date.now()-31*864e5).toISOString(), to=new Date().toISOString();
-  const q=`?period_from=${from}&period_to=${to}&page_size=1500&order_by=period`;
+  const jan1=Date.UTC(new Date().getUTCFullYear(),0,1), from=new Date(Math.min(jan1,Date.now()-31*864e5)).toISOString(), to=new Date().toISOString();
+  const q=`?period_from=${from}&period_to=${to}&page_size=25000&order_by=period`;
   const [eRes, eRates] = await Promise.all([
     apiAll(`/v1/electricity-meter-points/${el.id}/meters/${el.serial}/consumption/${q}`),
     tariffRates("electricity", el.tariff, from, to)
@@ -550,6 +554,28 @@ function relLabel(key){
 }
 
 /* ---------- render: hero + gas (HTML) ---------- */
+/* ---------- month and year so far, with a simple projection ---------- */
+const gbp0=p=>"£"+Math.round(p/100).toLocaleString("en-GB");
+const kwhBig=v=>v>=1000?Math.round(v).toLocaleString("en-GB"):v.toFixed(1);
+function periodsHtml(){
+  const el=data.elec.days.filter(d=>d.n>=44); if(!el.length) return "";
+  const gs=data.hasGas?data.gas.days.filter(d=>d.n>=44):[], last=el[el.length-1].key, y=+last.slice(0,4), m=+last.slice(5,7), dom=+last.slice(8,10);
+  const dim=new Date(Date.UTC(y,m,0)).getUTCDate(), doy=Math.round((Date.UTC(y,m-1,dom)-Date.UTC(y,0,0))/864e5), diy=((y%4===0&&y%100!==0)||y%400===0)?366:365;
+  const sum=(days,pre)=>days.filter(d=>d.key.startsWith(pre)).reduce((a,d)=>({k:a.k+d.kwh,p:a.p+d.totalP,n:a.n+1}),{k:0,p:0,n:0});
+  const avg=(days,n)=>{ const t=days.slice(-n); return t.length?t.reduce((a,d)=>a+d.totalP,0)/t.length:0; };
+  const mk=last.slice(0,7), yk=last.slice(0,4);
+  const block=(title,pre,remain,win,endW)=>{
+    const e=sum(el,pre), g=sum(gs,pre); if(!e.n) return "";
+    const proj=e.p+avg(el,win)*remain+(gs.length?g.p+avg(gs,win)*remain:0);
+    return `<div class="per"><h3>${title}</h3>
+      <div class="pr2"><span>Electricity</span><b>${kwhBig(e.k)} kWh</b><b>${gbp0(e.p)}</b></div>
+      ${g.n?`<div class="pr2"><span>Gas</span><b>${kwhBig(g.k)} kWh</b><b>${gbp0(g.p)}</b></div>`:""}
+      ${remain>0?`<div class="pj">On track for about <b>${gbp0(proj)}</b> by ${endW}${g.n?" (electricity and gas)":""}</div>`:""}</div>`;
+  };
+  const mName=new Date(Date.UTC(y,m-1,1)).toLocaleDateString("en-GB",{timeZone:"UTC",month:"long"});
+  const out=block(mName+" so far",mk,dim-dom,14,"the end of "+mName)+block(y+" so far",yk,diy-doy,30,"the end of the year");
+  return out?`<div class="periods">${out}</div>`:"";
+}
 function renderHero(){
   const h=view.hero, el=$("hero");
   if(!h){ el.innerHTML=`<div class="empty">No readings yet. Octopus usually adds yesterday's usage by the next morning, so check back soon.</div>`; return; }
@@ -572,6 +598,7 @@ function renderHero(){
       <div class="cost"><b>${gbp(h.totalP)}</b><span>includes ${gbp(h.standP)} standing charge</span></div>
       ${delta?`<div class="delta">${delta}</div>`:""}
     </div>
+    ${periodsHtml()}
     <div>
       ${nowRate}
       <div class="split" role="img" aria-label="Share of electricity used at each rate">
