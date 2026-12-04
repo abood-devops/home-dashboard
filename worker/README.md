@@ -15,3 +15,11 @@ Currently supports **North Tyneside Council** only. Other councils use the manua
 6. Open `…/addresses?postcode=NE28 9UE` in a browser. You should see a list of addresses.
 
 Optional: in the Worker settings add a variable `ALLOW_ORIGIN` set to `https://YOURNAME.github.io` so only your dashboard can use it.
+
+## Thermostat (Smart Life / Tuya), optional
+In the Worker: Settings > Variables and Secrets, add:
+- `TUYA_ID` (text): Access ID from iot.tuya.com
+- `TUYA_SECRET` (Secret): Access Secret
+- `TUYA_DEVICE` (text): the thermostat's device ID
+Optional `TUYA_HOST` (default `https://openapi.tuyaeu.com`, Western Europe).
+Then open `/thermo` on the Worker address to see the live readings.

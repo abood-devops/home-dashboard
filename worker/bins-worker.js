@@ -1,7 +1,7 @@
 // Bin lookup service for the home dashboard (Cloudflare Worker, free plan).
 // It does what a browser cannot: asks North Tyneside Council's public website for the
 // addresses at a postcode, and for the collection dates at one address (UPRN).
-// Only two routes: /addresses?postcode=NE28 9UE   and   /schedule?uprn=123456789
+// Routes: /addresses?postcode=NE28 9UE, /schedule?uprn=123456789, /thermo (Smart Life thermostat)
 // Nothing is stored or logged by this code.
 
 const BASE = "https://www.northtyneside.gov.uk";
@@ -88,6 +88,43 @@ async function schedule(uprn) {
   return items;
 }
 
+
+/* ---------- Tuya (Smart Life) thermostat ----------
+   Needs three Worker settings (Settings > Variables and Secrets):
+   TUYA_ID (Access ID), TUYA_SECRET (Access Secret, as a Secret), TUYA_DEVICE (device id).
+   Optional TUYA_HOST, default https://openapi.tuyaeu.com (Western Europe). */
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg))).toUpperCase();
+}
+async function tuya(env, path, token) {
+  const host = env.TUYA_HOST || "https://openapi.tuyaeu.com", t = String(Date.now()), nonce = crypto.randomUUID();
+  const str = ["GET", await sha256(""), "", path].join("\n");
+  const sign = await hmac(env.TUYA_SECRET, env.TUYA_ID + (token || "") + t + nonce + str);
+  const r = await fetch(host + path, { headers: { client_id: env.TUYA_ID, sign, t, sign_method: "HMAC-SHA256", nonce, ...(token ? { access_token: token } : {}) } });
+  const j = await r.json(); if (!j.success) throw new Error("Tuya: " + (j.msg || j.code || r.status)); return j.result;
+}
+async function thermostat(env) {
+  if (!env.TUYA_ID || !env.TUYA_SECRET || !env.TUYA_DEVICE) throw new Error("Tuya settings are not added to the Worker yet");
+  const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token, id = env.TUYA_DEVICE;
+  const [status, spec, info] = await Promise.all([
+    tuya(env, "/v1.0/devices/" + id + "/status", tok),
+    tuya(env, "/v1.0/devices/" + id + "/specifications", tok).catch(() => null),
+    tuya(env, "/v1.0/devices/" + id, tok).catch(() => null)
+  ]);
+  const scale = {}; ((spec && (spec.status || []).concat(spec.functions || [])) || []).forEach(d => { try { const v = JSON.parse(d.values); if (v.scale != null) scale[d.code] = v.scale; } catch (e) {} });
+  const val = {}; status.forEach(x => { val[x.code] = typeof x.value === "number" && scale[x.code] ? x.value / Math.pow(10, scale[x.code]) : x.value; });
+  const pick = (...c) => { for (const k of c) if (val[k] != null) return val[k]; return null; };
+  return {
+    online: info ? !!info.online : null, name: info ? info.name : null,
+    current: pick("temp_current", "va_temperature", "temp_indoor"), target: pick("temp_set", "target_temp"),
+    humidity: pick("humidity_value", "va_humidity"), state: pick("work_state", "mode"), on: pick("switch"),
+    raw: val, at: new Date().toISOString()
+  };
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -103,7 +140,8 @@ export default {
         if (!/^\d{5,13}$/.test(uprn)) return reply({ error: "Invalid property reference" }, 400, env);
         return reply({ uprn, fetched: new Date().toISOString(), items: await schedule(uprn) }, 200, env, 3600);
       }
-      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn="] }, 200, env);
+      if (u.pathname === "/thermo") return reply(await thermostat(env), 200, env, 30);
+      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
   }
 };
