@@ -92,7 +92,7 @@ async function schedule(uprn) {
 /* ---------- Tuya (Smart Life) thermostat ----------
    Needs three Worker settings (Settings > Variables and Secrets):
    TUYA_ID (Access ID), TUYA_SECRET (Access Secret, as a Secret), TUYA_DEVICE (device id).
-   Optional TUYA_HOST, default https://openapi.tuyaeu.com (Western Europe). */
+   Optional TUYA_HOST, default https://openapi-weaueu.tuyaeu.com (Western Europe). */
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 const sha256 = async s => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
 async function hmac(key, msg) {
@@ -100,7 +100,7 @@ async function hmac(key, msg) {
   return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg))).toUpperCase();
 }
 async function tuya(env, path, token) {
-  const host = env.TUYA_HOST || "https://openapi.tuyaeu.com", t = String(Date.now()), nonce = crypto.randomUUID();
+  const host = env.TUYA_HOST || "https://openapi-weaueu.tuyaeu.com", t = String(Date.now()), nonce = crypto.randomUUID();
   const str = ["GET", await sha256(""), "", path].join("\n");
   const sign = await hmac(env.TUYA_SECRET, env.TUYA_ID + (token || "") + t + nonce + str);
   const r = await fetch(host + path, { headers: { client_id: env.TUYA_ID, sign, t, sign_method: "HMAC-SHA256", nonce, ...(token ? { access_token: token } : {}) } });
