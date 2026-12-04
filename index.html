@@ -182,7 +182,7 @@ main[hidden]{display:none}
 .brand{padding:.35rem 1.1rem .35rem .8rem}
 .meta{padding:.1rem .5rem .1rem 1.1rem}
 .card.now{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:.2rem .4rem 0;isolation:isolate}
-.card.now::before{content:"";position:absolute;z-index:-1;left:-2rem;top:-2.5rem;width:26rem;height:19rem;background:radial-gradient(closest-side,rgba(6,9,22,.45),transparent);pointer-events:none}
+.card.now::before{content:"";position:absolute;z-index:-1;left:-2rem;top:-2.5rem;width:26rem;height:19rem;background:radial-gradient(closest-side,rgba(6,9,22,.55),transparent);pointer-events:none}
 .card.now .bigclock,.card.now .bigdate,.card.now .sun{text-shadow:0 2px 18px rgba(5,8,20,.55)}
 .pane{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
 .glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
@@ -855,75 +855,87 @@ function sceneState(){
   const code=wx&&wx.current?wx.current.weather_code:2, wc=OV.w||wClass(code);
   return { phase, wc, heavy:!OV.w&&[65,67,82,75,86].includes(code), season:seasonNow(), sunT:Math.min(1,Math.max(0,(mins-rise)/(set-rise))), temp:wx&&wx.current?wx.current.temperature_2m:8 };
 }
-const SKY={day:["#4F8FCB","#A9CFE6"],dawn:["#56649B","#F0B08A"],dusk:["#383C72","#EE9870"],night:["#0A1230","#243666"]};
-const HILL={spring:["#9CCB9E","#79B68A","#58997A","#3A7861"],summer:["#8AC08A","#66A678","#478A68","#2D6B54"],autumn:["#D8B98D","#C58D59","#9B6B45","#5E4A37"],winter:["#DCE5EF","#C3D2E2","#A7BBD1","#7D96B1"]};
-const TREE={spring:"#2F6B55",summer:"#245C48",autumn:"#33553F",winter:"#34505E"};
+const SKY={day:["#5C8DB8","#E6D9C4"],dawn:["#4F5B8A","#F2C29B"],dusk:["#2F3566","#F0A777"],night:["#070D22","#2A3C6B"]};
+const HILL={spring:["#A9C9A4","#8DB58F","#6C9A7C","#486F5C"],summer:["#9DC09A","#7BA987","#5A8E72","#3A6B58"],autumn:["#D7BE98","#C4966A","#9C7050","#5C4838"],winter:["#E3EAF2","#CDD9E6","#A9BCCF","#6F8499"]};
+const TREE={spring:"#35634F",summer:"#2B5944",autumn:"#3A5240",winter:"#3B5263"};
 function scenePal(st){
   const g={clear:0,partly:.2,cloudy:.45,fog:.55,drizzle:.5,rain:.65,snow:.45,storm:.75}[st.wc];
   const greyc={day:"#8793A2",dawn:"#6A6C80",dusk:"#5F6078",night:"#1A2134"}[st.phase];
-  const tint={day:["#FFFFFF",0],dawn:["#E8906C",.14],dusk:["#E8906C",.16],night:["#0A1230",.66]}[st.phase];
-  const adj=(c,k=1)=>mixc(mixc(c,greyc,g*.35*k),tint[0],tint[1]);
-  const hills=HILL[st.season].map((c,i)=>adj(c));
-  const tr=TREE[st.season];
-  return { top:mixc(SKY[st.phase][0],greyc,g), bot:mixc(SKY[st.phase][1],greyc,g*.85), hills,
-    treeFar:adj(mixc(HILL[st.season][0],tr,.35)), treeMid:adj(mixc(HILL[st.season][1],tr,.6)), treeNear:adj(mixc(tr,"#0A1228",.15)), treeFore:adj(mixc(tr,"#0A1228",.4)),
-    cloud:st.phase==="night"?mixc("#33405F",greyc,g*.3):st.phase==="day"?mixc("#FFFFFF",greyc,g*.8):mixc("#FFE3CF",greyc,g*.5),
-    sun:st.phase==="day"?"#FFF1B8":"#FFC38A", rain:st.phase==="night"?"#9FB4E0":"#E6F0FF", fog:st.phase==="night"?"#6D7893":"#E9EEF3",
-    lake1:mixc(mixc(SKY[st.phase][1],greyc,g*.85),HILL[st.season][1],.3), lake2:mixc(mixc(SKY[st.phase][1],greyc,g*.85),HILL[st.season][2],.55) };
+  const tint={day:["#FFFFFF",0],dawn:["#E8906C",.12],dusk:["#E8906C",.14],night:["#0A1230",.62]}[st.phase];
+  const tf=c=>mixc(c,tint[0],tint[1]);
+  const bot=mixc(SKY[st.phase][1],greyc,g*.85), top=mixc(SKY[st.phase][0],greyc,g);
+  const hz=[.6,.4,.2,.05];
+  const L=HILL[st.season].map((c,i)=>tf(mixc(mixc(c,greyc,g*.3),bot,hz[i])));
+  const T=tf(mixc(TREE[st.season],greyc,g*.3));
+  return { top, bot, mid:mixc(top,bot,.55), hills:L, haze:bot, g,
+    treeFar:mixc(L[0],T,.22), treeMid:mixc(L[1],T,.4), treeNear:mixc(L[2],T,.6), treeFore:mixc(L[3],T,.72),
+    cloud:st.phase==="night"?mixc("#3A4868",greyc,g*.3):st.phase==="day"?mixc("#FFFFFF",greyc,g*.8):mixc("#FFE3CF",greyc,g*.5),
+    sun:st.phase==="day"?"#FFF1C4":"#FFBE86", rain:st.phase==="night"?"#9FB4E0":"#EAF2FF", fog:st.phase==="night"?"#6D7893":"#E9EEF3" };
 }
 function hillPath(rn,base,amp,f1,f2){ const p1=rn()*6,p2=rn()*6, y=x=>base+amp*(Math.sin(x/f1+p1)+.5*Math.sin(x/f2+p2)); let d="M-20,900"; for(let x=-20;x<=1620;x+=20) d+=`L${x},${y(x).toFixed(1)}`; return {d:d+"L1620,900Z",y}; }
-function pine(x,y,h,c,snow){ const w=h*.3;
-  let o=`<path d="M${x} ${y-h}L${x-w*.55} ${y-h*.62}L${x-w*.3} ${y-h*.62}L${x-w*.8} ${y-h*.3}L${x-w*.45} ${y-h*.3}L${x-w} ${y}L${x+w} ${y}L${x+w*.45} ${y-h*.3}L${x+w*.8} ${y-h*.3}L${x+w*.3} ${y-h*.62}L${x+w*.55} ${y-h*.62}Z" fill="${c}"/>`;
-  if(snow) o+=`<path d="M${x} ${y-h}L${x-w*.5} ${y-h*.64}L${x+w*.5} ${y-h*.64}Z" fill="#F4F8FC" opacity=".92"/>`; return o; }
-function cloudShape(w,fill,op){ return `<g fill="${fill}" opacity="${op}"><ellipse cx="0" cy="0" rx="${w*.5}" ry="${w*.14}"/><circle cx="${-w*.18}" cy="${-w*.1}" r="${w*.17}"/><circle cx="${w*.05}" cy="${-w*.18}" r="${w*.22}"/><circle cx="${w*.26}" cy="${-w*.08}" r="${w*.15}"/></g>`; }
+function pine(x,y,h,c){
+  const w=h*.2, R=[];
+  for(let i=1;i<=5;i++){ const t=i/5, wi=w*(.32+.68*t), yb=y-h*(1-t); R.push([x+wi,yb]); if(i<5) R.push([x+wi*.52,yb]); }
+  const Lf=R.slice().reverse().map(p=>[2*x-p[0],p[1]]), f=p=>"L"+p[0].toFixed(1)+" "+p[1].toFixed(1);
+  return `<path d="M${x.toFixed(1)} ${(y-h).toFixed(1)}${R.map(f).join("")}${Lf.map(f).join("")}Z" fill="${c}"/>`;
+}
+function cloudShape(w){ const e=(dx,dy,rx,ry)=>`<ellipse cx="${(dx*w).toFixed(0)}" cy="${(dy*w).toFixed(0)}" rx="${(rx*w).toFixed(0)}" ry="${(ry*w).toFixed(0)}" fill="url(#cg)"/>`;
+  return e(-.28,.02,.3,.07)+e(-.1,-.05,.28,.09)+e(.1,-.02,.3,.08)+e(.3,.03,.28,.065)+e(0,-.08,.2,.07); }
 function particles(st,P){
   if(!FX) return "";
   const rn=rngf(5), R=(a,b)=>a+rn()*(b-a); let s="";
   if(["rain","drizzle","storm"].includes(st.wc)){
-    const n=st.wc==="drizzle"?45:(st.heavy||st.wc==="storm")?150:90, op=st.wc==="drizzle"?.35:.55;
-    for(let i=0;i<n;i++){ const x=R(-100,1750); s+=`<line class="rd" x1="${x.toFixed(0)}" y1="0" x2="${(x-4).toFixed(0)}" y2="${R(26,46).toFixed(0)}" stroke="${P.rain}" stroke-width="${R(1.2,2.4).toFixed(1)}" stroke-linecap="round" opacity="${op}" style="animation-duration:${R(.55,1.05).toFixed(2)}s;animation-delay:${(-R(0,1.2)).toFixed(2)}s"/>`; }
+    const total=st.wc==="drizzle"?55:(st.heavy||st.wc==="storm")?170:100;
+    for(let i=0;i<total;i++){ const near=i%3===0, x=R(-100,1750), len=near?R(44,70):R(20,34);
+      s+=`<line class="rd" x1="${x.toFixed(0)}" y1="0" x2="${(x-len*.07).toFixed(0)}" y2="${len.toFixed(0)}" stroke="${P.rain}" stroke-width="${near?R(1.6,2.4).toFixed(1):R(.9,1.4).toFixed(1)}" stroke-linecap="round" opacity="${near?.5:.28}" style="animation-duration:${near?R(.5,.75).toFixed(2):R(.8,1.2).toFixed(2)}s;animation-delay:${(-R(0,1.2)).toFixed(2)}s"/>`; }
   }
-  if(st.wc==="snow") for(let i=0;i<80;i++) s+=`<circle class="sf" cx="${R(-50,1650).toFixed(0)}" cy="0" r="${R(1.5,4.2).toFixed(1)}" fill="#fff" opacity="${R(.5,.9).toFixed(2)}" style="animation-duration:${R(9,17).toFixed(1)}s;animation-delay:${(-R(0,17)).toFixed(1)}s"/>`;
-  if(st.wc==="fog") for(let i=0;i<3;i++) s+=`<rect class="fg" x="-300" y="${420+i*110}" width="2200" height="130" rx="65" fill="${P.fog}" opacity=".2" style="animation-duration:${40+i*15}s"/>`;
+  if(st.wc==="snow") for(let i=0;i<80;i++) s+=`<circle class="sf" cx="${R(-50,1650).toFixed(0)}" cy="0" r="${R(1.5,4.2).toFixed(1)}" fill="#fff" opacity="${R(.45,.85).toFixed(2)}" style="animation-duration:${R(9,17).toFixed(1)}s;animation-delay:${(-R(0,17)).toFixed(1)}s"/>`;
+  if(st.wc==="fog") for(let i=0;i<3;i++) s+=`<rect class="fg" x="-300" y="${420+i*110}" width="2200" height="150" rx="75" fill="url(#mist)" style="animation-duration:${40+i*15}s"/>`;
   const calm=["clear","partly","cloudy","fog"].includes(st.wc);
-  if(calm&&st.season==="autumn"){ const cols=["#D9822B","#C0562B","#E3B23C","#9C3D24"]; for(let i=0;i<16;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="6" ry="3.2" fill="${cols[i%4]}" style="animation-duration:${R(9,16).toFixed(1)}s;animation-delay:${(-R(0,16)).toFixed(1)}s"/>`; }
-  if(calm&&st.season==="spring") for(let i=0;i<14;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="5" ry="2.8" fill="#F4C6D7" opacity=".85" style="animation-duration:${R(11,18).toFixed(1)}s;animation-delay:${(-R(0,18)).toFixed(1)}s"/>`;
+  if(calm&&st.season==="autumn"){ const cols=["#D9822B","#C0562B","#E3B23C","#9C3D24"]; for(let i=0;i<14;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="5" ry="2.8" fill="${cols[i%4]}" opacity=".85" style="animation-duration:${R(9,16).toFixed(1)}s;animation-delay:${(-R(0,16)).toFixed(1)}s"/>`; }
+  if(calm&&st.season==="spring") for(let i=0;i<12;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="4.5" ry="2.5" fill="#F4C6D7" opacity=".8" style="animation-duration:${R(11,18).toFixed(1)}s;animation-delay:${(-R(0,18)).toFixed(1)}s"/>`;
   if(calm&&st.season==="summer"&&(st.phase==="night"||st.phase==="dusk")) for(let i=0;i<14;i++) s+=`<circle class="ff" cx="${R(0,1600).toFixed(0)}" cy="${R(560,820).toFixed(0)}" r="2.4" fill="#FFE98A" style="animation-duration:${R(3,6).toFixed(1)}s;animation-delay:${(-R(0,6)).toFixed(1)}s"/>`;
   return s;
 }
 function buildScene(st){
-  const P=scenePal(st), rn=rngf(21), snow=st.season==="winter"||st.wc==="snow", night=st.phase==="night";
+  const P=scenePal(st), rn=rngf(21), night=st.phase==="night", H=P.hills;
   const farH=hillPath(rn,500,34,230,97), midH=hillPath(rn,590,44,310,120), nearH=hillPath(rn,745,38,260,90);
-  let s=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.top}"/><stop offset="1" stop-color="${P.bot}"/></linearGradient>
-    <radialGradient id="glow"><stop offset="0" stop-color="${P.sun}" stop-opacity=".95"/><stop offset="1" stop-color="${P.sun}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.lake1}"/><stop offset="1" stop-color="${P.lake2}"/></linearGradient></defs>
-    <rect width="1600" height="900" fill="url(#sg)"/>`;
-  // stars
-  if(night&&["clear","partly"].includes(st.wc)){ const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.8+r2()*1.6).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; }
-  // sun or moon
+  const sx=1600*(.12+.76*st.sunT), sy=430-300*Math.sin(Math.PI*st.sunT);
   const vis={clear:1,partly:.9,cloudy:.3,fog:.25,drizzle:.12,rain:.05,snow:.18,storm:0}[st.wc];
-  if(!night){ const sx=1600*(.12+.76*st.sunT), sy=430-300*Math.sin(Math.PI*st.sunT); s+=`<circle cx="${sx}" cy="${sy}" r="150" fill="url(#glow)" opacity="${vis*.6}"/><circle cx="${sx}" cy="${sy}" r="46" fill="${P.sun}" opacity="${vis}"/>`; }
-  else s+=`<circle cx="1180" cy="170" r="130" fill="url(#glow)" opacity="${vis*.25}"/><circle cx="1180" cy="170" r="34" fill="#F2EEDC" opacity="${vis}"/><circle cx="1194" cy="162" r="30" fill="${P.top}" opacity="${vis}"/>`;
-  // clouds
+  const mistOp=(.32+.45*P.g).toFixed(2), hg=(id,a,b)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  let s=`<defs>${hg("sg",P.top,P.bot).replace('<stop offset="1"',`<stop offset=".55" stop-color="${P.mid}"/><stop offset="1"`)}
+    <radialGradient id="glow"><stop offset="0" stop-color="${P.sun}" stop-opacity=".95"/><stop offset="1" stop-color="${P.sun}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cg"><stop offset="0" stop-color="${P.cloud}" stop-opacity=".92"/><stop offset=".55" stop-color="${P.cloud}" stop-opacity=".5"/><stop offset="1" stop-color="${P.cloud}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.haze}" stop-opacity="0"/><stop offset=".5" stop-color="${P.haze}" stop-opacity="${mistOp}"/><stop offset="1" stop-color="${P.haze}" stop-opacity="0"/></linearGradient>
+    ${hg("h0",H[0],mixc(H[0],P.haze,.5))}${hg("h1",H[1],mixc(H[1],P.haze,.4))}${hg("h2",H[2],mixc(H[2],"#0A1228",.12))}${hg("h3",H[3],mixc(H[3],"#0A1228",.25))}${hg("lk",mixc(P.bot,H[1],.25),mixc(P.bot,H[2],.6))}
+    <radialGradient id="wg"><stop offset="0" stop-color="#FFC96B" stop-opacity=".45"/><stop offset="1" stop-color="#FFC96B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vg" cx=".5" cy=".42" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
+    <filter id="grn" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.3 0 0 0 -.3"/></filter></defs>
+    <rect width="1600" height="900" fill="url(#sg)"/>
+    <ellipse cx="${night?1180:sx}" cy="500" rx="700" ry="170" fill="${P.sun}" opacity="${(({dawn:.5,dusk:.55,day:.16,night:.07})[st.phase]*(1-P.g*.6)).toFixed(2)}" style="mix-blend-mode:screen"/>`;
+  if(night&&["clear","partly"].includes(st.wc)){ const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.7+r2()*1.4).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; }
+  if(!night) s+=`<circle cx="${sx}" cy="${sy}" r="230" fill="url(#glow)" opacity="${(vis*.55).toFixed(2)}"/><circle cx="${sx}" cy="${sy}" r="38" fill="${P.sun}" opacity="${vis}"/>`;
+  else s+=`<circle cx="1180" cy="250" r="150" fill="url(#glow)" opacity="${(vis*.22).toFixed(2)}"/><circle cx="1180" cy="250" r="30" fill="#EEEADA" opacity="${vis}"/>`;
   const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
-  for(let i=0;i<nc;i++){ const w=220+rc()*200, y=90+rc()*240, dur=160+rc()*160, dl=rc()*dur;
-    s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-450,${y.toFixed(0)})">${cloudShape(w,P.cloud,st.wc==="partly"?.9:.95)}</g></g>`; }
-  // terrain
-  const row=(H,count,hmin,hmax,col,skip)=>{ let o=""; for(let i=0;i<count;i++){ const x=(i+rn())*1600/count, h=hmin+rn()*(hmax-hmin); if(skip&&Math.abs(x-skip)<70) continue; o+=pine(x,H.y(x)+h*.1,h,col,snow); } return o; };
-  s+=`<path d="${farH.d}" fill="${P.hills[0]}"/>${row(farH,44,16,30,P.treeFar)}`;
-  s+=`<path d="${midH.d}" fill="${P.hills[1]}"/>${row(midH,30,38,68,P.treeMid,330)}`;
-  // cottage
-  const cx=330, cy=midH.y(cx)+6, lit=night||["rain","storm","snow","fog","drizzle"].includes(st.wc)||st.phase!=="day";
-  s+=`<g transform="translate(${cx} ${cy}) scale(1.5)"><rect x="-14" y="-18" width="28" height="18" fill="${mixc(P.treeNear,"#C8A98A",.35)}"/><path d="M-18 -18L0 -32L18 -18Z" fill="${mixc(P.treeFore,"#8A4B3A",.45)}"/><rect x="7" y="-33" width="5" height="10" fill="${P.treeFore}"/><rect x="-5" y="-13" width="9" height="9" rx="1.5" fill="${lit?"#FFD27A":"#E9DCC0"}" opacity="${lit?1:.7}"/></g>`;
-  if(FX&&st.temp<12) for(let i=0;i<3;i++) s+=`<circle class="sm" cx="${cx+14}" cy="${cy-50}" r="5" fill="#fff" opacity=".4" style="animation-duration:5s;animation-delay:-${i*1.7}s"/>`;
-  // lake
+  for(let i=0;i<nc;i++){ const w=380+rc()*420, y=110+rc()*230, dur=170+rc()*170, dl=rc()*dur;
+    s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-600,${y.toFixed(0)})" opacity="${st.wc==="partly"?.8:.95}">${cloudShape(w)}</g></g>`; }
+  const row=(Hh,count,hmin,hmax,col,skip)=>{ let o=""; for(let i=0;i<count;i++){ const x=(i+rn())*1600/count, h=hmin+rn()*(hmax-hmin); if(skip&&Math.abs(x-skip)<70) continue; o+=pine(x,Hh.y(x)+h*.1,h,col); } return o; };
+  s+=`<path d="${farH.d}" fill="url(#h0)"/>${row(farH,60,14,28,P.treeFar)}<rect x="-20" y="480" width="1640" height="170" fill="url(#mist)"/>`;
+  s+=`<path d="${midH.d}" fill="url(#h1)"/>${row(midH,42,30,58,P.treeMid,420)}`;
+  const cx=420, cy=midH.y(cx)+5, lit=night||["rain","storm","snow","fog","drizzle"].includes(st.wc)||st.phase!=="day";
+  if(lit) s+=`<circle cx="${cx}" cy="${cy-9}" r="70" fill="url(#wg)"/>`;
+  s+=`<g transform="translate(${cx} ${cy}) scale(1.05)"><rect x="-14" y="-18" width="28" height="18" fill="${mixc(P.treeNear,"#B9987A",.3)}"/><path d="M-18 -18L0 -31L18 -18Z" fill="${P.treeFore}"/><rect x="7" y="-32" width="4.5" height="9" fill="${P.treeFore}"/><rect x="-5" y="-13" width="9" height="9" rx="1.5" fill="${lit?"#FFD27A":"#CDBFA3"}" opacity="${lit?1:.6}"/></g>`;
+  if(FX&&st.temp<12) for(let i=0;i<3;i++) s+=`<circle class="sm" cx="${cx+9}" cy="${cy-44}" r="4" fill="#fff" opacity=".4" style="animation-duration:5s;animation-delay:-${i*1.7}s"/>`;
+  s+=`<rect x="-20" y="600" width="1640" height="130" fill="url(#mist)" opacity=".8"/>`;
   s+=`<rect x="-20" y="655" width="1640" height="115" fill="url(#lk)"/>`;
-  for(let i=0;i<7;i++) s+=`<path d="M${150+i*200} ${680+(i%3)*22}h${70+(i%2)*40}" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
-  s+=`<path d="${nearH.d}" fill="${P.hills[2]}"/>${row(nearH,15,90,150,P.treeNear)}`;
-  // foreground
-  s+=`<path d="M-20 900L-20 835Q400 800 800 840T1620 820L1620 900Z" fill="${P.hills[3]}"/>`;
-  [[60,470],[190,350],[1530,500],[1410,330]].forEach(([x,h])=>{ s+=pine(x,905,h,P.treeFore,snow); });
-  return s+particles(st,P);
+  if(!night&&vis>.2) s+=`<rect x="${sx-60}" y="655" width="120" height="115" fill="${P.sun}" opacity="${(vis*.16).toFixed(2)}"/>`;
+  for(let i=0;i<8;i++) s+=`<path d="M${120+i*190} ${676+(i%3)*22}h${60+(i%3)*40}" stroke="#fff" stroke-opacity=".13" stroke-width="2" stroke-linecap="round"/>`;
+  s+=`<path d="${nearH.d}" fill="url(#h2)"/>${row(nearH,22,70,120,P.treeNear)}`;
+  s+=`<path d="M-20 900L-20 840Q400 806 800 842T1620 824L1620 900Z" fill="url(#h3)"/>`;
+  [[30,420],[150,310],[1570,450],[1450,300]].forEach(([x,h])=>{ s+=pine(x,905,h,P.treeFore); });
+  s+=particles(st,P)+`<rect width="1600" height="900" fill="url(#vg)"/>`;
+  if(FX) s+=`<rect width="1600" height="900" filter="url(#grn)" opacity=".07"/>`;
+  return s;
 }
 function updateScene(force){
   const el=$("scene"); if(!el) return;
