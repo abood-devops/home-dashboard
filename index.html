@@ -149,6 +149,7 @@ main[hidden]{display:none}
 .alert.yellow{background:rgba(236,190,50,.22);border-color:rgba(236,190,50,.6)}
 .alert.amber{background:rgba(240,140,40,.26);border-color:rgba(240,140,40,.7)}
 .alert.red{background:rgba(220,60,60,.3);border-color:rgba(230,80,80,.8)}
+.rnow{display:flex;gap:.6rem;align-items:center;margin-bottom:.7rem;font-size:1.05rem}.rnow .p{color:var(--muted);margin-left:auto}
 .wline{margin-top:.8rem;font-size:1.05rem;line-height:1.35}
 .wline em{color:var(--muted);font-style:normal}
 .wi{width:1.5rem;height:1.5rem;vertical-align:-.35rem;margin-right:.2rem}
@@ -562,6 +563,8 @@ function renderHero(){
   if(h.nk>0) rows.push(`<div class="row"><i class="sw" style="background:${COL.night}"></i><span>Night rate</span><span class="p">${h.pn.toFixed(2)}p</span><span class="v">${kwhF(h.nk)} kWh · ${gbp(h.nc)}</span></div>`);
   if(h.dk>0) rows.push(`<div class="row"><i class="sw" style="background:${COL.day}"></i><span>${h.nk>0?"Day rate":"Standard rate"}</span><span class="p">${h.pd.toFixed(2)}p</span><span class="v">${kwhF(h.dk)} kWh · ${gbp(h.dc)}</span></div>`);
   const insight = (h.nk>0&&h.dk>0&&h.energyP>0) ? `Day-rate use made up ${pct(h.dc/h.energyP)} of the energy cost${h.dk/tot>.5?", but only "+pct(h.dk/tot)+" of the kWh":""}.` : "";
+  const rn=!selKey?rateNow():null;
+  const nowRate=rn?`<div class="rnow"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="p">${rn.p.toFixed(2)}p per kWh</span></div>`:"";
   el.innerHTML=`
     <div>
       <div class="when">Electricity, ${relLabel(h.key).toLowerCase()}${selKey?` <button type="button" class="linkbtn" id="backLatest">Back to latest</button>`:""}<strong>${dName(h.key,{weekday:"long",day:"numeric",month:"long"})}</strong></div>
@@ -570,6 +573,7 @@ function renderHero(){
       ${delta?`<div class="delta">${delta}</div>`:""}
     </div>
     <div>
+      ${nowRate}
       <div class="split" role="img" aria-label="Share of electricity used at each rate">
         ${h.nk>0?`<i style="background:${COL.night};flex:${h.nk}"></i>`:""}${h.dk>0?`<i style="background:${COL.day};flex:${h.dk}"></i>`:""}
       </div>
@@ -991,10 +995,10 @@ function binLine(){
   const ks=localKS(new Date()), today=ks.key, hour=ks.slot/2, list=(autoDates()||binDates(today,28)).filter(x=>x.key>today||(x.key===today&&hour<12));
   if(!list.length) return "";
   const key=list[0].key, items=list.filter(x=>x.key===key).map(x=>x.bin);
-  const label=key===today?"Today":key===addDays(today,1)?"Tomorrow":dName(key,{weekday:"short",day:"numeric",month:"short"});
+  const label=key===today?"Today":key===addDays(today,1)?"Tomorrow":"Next "+dName(key,{weekday:"long"});
   const names=items.map(b=>b.n.toLowerCase()), txt=names.length>1?names.slice(0,-1).join(", ")+" and "+names[names.length-1]:names[0];
   const due=key===today||key===addDays(today,1);
-  return `<div class="l bins${due?" due":""}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}: ${txt}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
+  return `<div class="l bins${due?" due":""}" role="group" aria-label="${label}: ${txt}"><span class="binicons">${items.map(binSvg).join("")}</span><span>${label}${key===addDays(today,1)?". Put out tonight.":""}</span></div>`;
 }
 /* ---------- prayer times (Newcastle Central Mosque timetable model, or Aladhan) ---------- */
 const NCM=[[32,-1.7,4.42,1.36,3.26,99,91],[46,-3.08,3.64,0.28,3.14,96,87],[59,-3.37,3.29,0.46,2.73,95,84],[60,-2.97,3.22,-0.37,2.23,95,84],[69,-2.83,3.94,-0.44,2.42,95,81],[78,-3.02,3.14,0.06,2.74,93,79],[121,-2.14,4.22,0.54,2.71,106,68],[135,-1.15,4.06,0.46,1.94,111,69],[151,-0.8,3.28,1.24,1.61,116,75],[152,-0.74,3.93,1.1,2.06,116,75],[166,-0.82,2.82,1.5,1.69,120,80],[181,0.51,1.03,1.27,0.6,121,80],[244,0.87,-2.56,0.16,-1.34,101,75],[258,1.14,-1.79,0.18,-1.95,97,78],[273,1.32,-2.0,0.66,-2.28,95,82],[274,1.44,-1.44,1.0,-1.39,96,82],[288,1.34,-1.47,0.93,-1.97,97,86],[298,1.15,-1.08,0.53,-1.94,98,88],[305,0.7,-0.88,0.91,-2.21,98,90],[319,0.89,-0.55,0.67,-1.28,100,93],[334,0.04,0.15,0.59,-1.39,102,96],[335,0.41,0.07,0.24,-0.8,102,97],[349,-0.65,0.56,0.46,0.44,102,101],[365,-0.29,2.44,1.08,0.52,103,100]];
@@ -1116,8 +1120,6 @@ function renderNow(){
     } }
   const rn=rateNow(), h=view&&view.hero; let g="";
   { const bl=binLine(); if(bl) g+=bl; }
-  if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
-  { const L=view&&view.latest; if(L) g+=`<div class="l"><span>${relLabel(L.key)==="Yesterday"?"Yesterday":dName(L.key,{weekday:"long"})}: ${kwhF(L.kwh)} kWh, ${gbp(L.totalP)}</span></div>`; }
   const cp=clockParts(n);
   el.innerHTML=`<div class="nowtop"><div class="nt1">${analog(n)}<div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
