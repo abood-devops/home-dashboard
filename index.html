@@ -121,7 +121,8 @@ main[hidden]{display:none}
 #viewToday{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"now verdict" "now hourly"}
 .now{grid-area:now;justify-content:space-between;gap:1rem}
 .verdict{grid-area:verdict}.hourly{grid-area:hourly}
-.bigclock{font-size:clamp(4.5rem,17vmin,12rem);font-weight:800;letter-spacing:-.05em;line-height:.9}
+.bigclock{font-size:clamp(4rem,15vmin,10.5rem);font-weight:800;letter-spacing:-.05em;line-height:.9;white-space:nowrap}
+.bigclock .ap{font-size:.3em;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:.2em}
 .bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
 .sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
 .glance{display:grid;gap:.75rem;border-top:1px solid var(--line);padding-top:1rem}
@@ -254,7 +255,8 @@ function localKS(d){
   let h=+p.hour; if(h===24) h=0;
   return { key:`${p.year}-${p.month}-${p.day}`, slot:h*2+(+p.minute>=30?1:0) };
 }
-const slotTime = i => String(Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00");
+function t12(s){ const h=+s.slice(0,2), m=s.slice(3,5), h12=h%12||12; return h12+(m==="00"?"":":"+m)+(h%24>=12?"pm":"am"); }
+const slotTime = i => t12(String(Math.floor(i/2)).padStart(2,"0")+":"+(i%2?"30":"00"));
 const dName = (key,o) => new Date(key+"T12:00:00Z").toLocaleDateString("en-GB",Object.assign({timeZone:"UTC"},o));
 const kwhF = v => v.toFixed(1);
 const gbp = p => "£"+(p/100).toFixed(2);
@@ -476,7 +478,7 @@ function drawDay(){
   const ps=d.slots[peakI];
   if(ps){ const px=X(peakI)+bw/2, a=peakI<8?"start":peakI>40?"end":"middle", ax=a==="start"?X(peakI):a==="end"?X(peakI)+bw:px;
     g+=T(ax,Math.max(m.t+10,y(ps.kwh)-7),`Peak ${ps.kwh.toFixed(2)} kWh at ${slotTime(peakI)}`,{fill:COL.ink,size:12,w:600,a}); }
-  [0,6,12,18,24].forEach(h=>{ g+=T(X(h*2),H-8,String(h).padStart(2,"0")+":00",{a:h===0?"start":h===24?"end":"middle",size:12}); });
+  [0,6,12,18,24].forEach(h=>{ g+=T(X(h*2),H-8,t12(pad2(h%24)+":00"),{a:h===0?"start":h===24?"end":"middle",size:12}); });
   g+=`<rect id="hl" x="0" y="${m.t}" width="${bw}" height="${ih}" fill="#fff" opacity="0"/>`;
   $("dayHead").textContent=dName(d.key,{weekday:"long",day:"numeric",month:"short"})+" · kWh per half hour";
   put(wrap,W,H,g,hits,{label:"Electricity used each half hour on "+dName(d.key,{weekday:"long",day:"numeric",month:"long"}),rows:rows});
@@ -623,8 +625,8 @@ function wxD(){
   const h=wx.hourly, ks=localKS(new Date()), cur=`${ks.key}T${pad2(Math.floor(ks.slot/2))}:00`;
   let i0=h.time.findIndex(t=>t>=cur); if(i0<0) i0=0;
   const idx=[]; for(let k=0;k<12&&i0+k<h.time.length;k++) idx.push(i0+k);
-  const P=i=>h.precipitation_probability[i]||0, MM=i=>h.precipitation[i]||0, hh=i=>h.time[i].slice(11,16);
-  const endOf=i=>pad2((+h.time[i].slice(11,13)+1)%24)+":00";
+  const P=i=>h.precipitation_probability[i]||0, MM=i=>h.precipitation[i]||0, hh=i=>t12(h.time[i].slice(11,16));
+  const endOf=i=>t12(pad2((+h.time[i].slice(11,13)+1)%24)+":00");
   const wet=i=>(P(i)>=50&&MM(i)>=.1)||MM(i)>=.4;
   const wins=[]; let c2=null;
   idx.forEach(i=>{ if(wet(i)){ if(c2&&i-c2.b<=2) c2.b=i; else { c2={a:i,b:i}; wins.push(c2); } } });
@@ -658,7 +660,7 @@ function wear(d,umb){
 
 /* icon art: a simple figure dressed for the weather, and an umbrella that shows whether to take one */
 function wearArt(kind){
-  const skin="#E8C9A9", pants="#3A4468", ink="#0B0F1C", cream="#EEF1FA";
+  const skin="#B8805A", pants="#3A4468", ink="#0B0F1C", cream="#EEF1FA";
   const C={winter:"#E8735A",warm:"#D9A441",jacket:"#2FA39B",light:"#7FB88F",none:cream,rain:"#F2C230"}[kind];
   const len={winter:62,warm:68,jacket:50,light:46,none:44,rain:64}[kind];
   const armH=kind==="none"?22:48, dark='stroke="#000" stroke-opacity=".25"';
@@ -671,9 +673,6 @@ function wearArt(kind){
   const hy=kind==="rain"?37:34;
   if(kind==="rain") s+=`<circle cx="60" cy="35" r="23" fill="${C}"/>`;
   s+=`<circle cx="60" cy="${hy}" r="${kind==="rain"?15:17}" fill="${skin}"/>`;
-  if(kind==="none") s+=`<rect x="47" y="${hy-5}" width="12" height="8" rx="3.5" fill="${ink}"/><rect x="61" y="${hy-5}" width="12" height="8" rx="3.5" fill="${ink}"/><path d="M59 ${hy-2}h2" stroke="${ink}" stroke-width="2"/>`;
-  else s+=`<circle cx="54" cy="${hy-1}" r="1.8" fill="${ink}"/><circle cx="66" cy="${hy-1}" r="1.8" fill="${ink}"/>`;
-  s+=`<path d="M55 ${hy+6}q5 4 10 0" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
   if(kind==="winter"){
     s+=`<path d="M36 76h48M36 94h48M36 112h48" ${dark} stroke-width="2" fill="none"/>`;
     s+=`<path d="M43 28A17 17 0 0 1 77 28Z" fill="${cream}"/><rect x="42" y="22" width="36" height="7" rx="3.5" fill="${C}"/><circle cx="60" cy="14" r="5" fill="${cream}"/>`;
@@ -691,21 +690,17 @@ function wearArt(kind){
   return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
 }
 function umbrellaArt(state){
-  const blue="#5B8CFF", cream="#EEF1FA";
-  const handle=(c,y)=>`<path d="M60 ${y}v${124-y}a9 9 0 0 1-18 0" stroke="${c}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  let s;
-  if(state==="Yes"){
-    s=`<path d="M10 72A50 50 0 0 1 110 72Q97 61 85 72Q72 61 60 72Q48 61 35 72Q22 61 10 72Z" fill="${blue}"/>
-       <path d="M60 22L35 72M60 22V72M60 22L85 72" stroke="#000" stroke-opacity=".2" stroke-width="2" fill="none"/>
-       <path d="M60 22v-9" stroke="${cream}" stroke-width="4" stroke-linecap="round"/>${handle(cream,72)}
-       <g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 90l-4 12M32 100l-4 12M88 96l-4 12M104 88l-4 12M76 126l-4 12M24 128l-4 12M100 124l-4 12"/></g>`;
-  } else {
-    const no=state==="No", fill=no?"#3B4672":blue, hc=no?"#6B77A3":cream;
-    s=`<g transform="rotate(14 60 80)"><path d="M60 14C48 34 45 66 51 104H69C75 66 72 34 60 14Z" fill="${fill}"/>
-       <path d="M60 14V104" stroke="#000" stroke-opacity=".2" stroke-width="2"/>
-       <rect x="50" y="86" width="20" height="7" rx="3.5" fill="${hc}" opacity=".9"/>${handle(hc,104)}</g>`;
-    if(no) s+=`<path d="M26 138L94 22" stroke="#0B0F1C" stroke-width="13" stroke-linecap="round"/><path d="M26 138L94 22" stroke="#98A2C0" stroke-width="6" stroke-linecap="round"/>`;
-  }
+  const blue="#5B8CFF", cream="#EEF1FA", red="#E5635D", no=state==="No";
+  const fill=no?"#3B4672":blue, hc=no?"#6B77A3":cream;
+  let s=`<path d="M10 72A50 50 0 0 1 110 72Q97 61 85 72Q72 61 60 72Q48 61 35 72Q22 61 10 72Z" fill="${fill}"/>
+    <path d="M60 22L35 72M60 22V72M60 22L85 72" stroke="#000" stroke-opacity=".2" stroke-width="2" fill="none"/>
+    <path d="M60 22v-9" stroke="${hc}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M60 72V124a9 9 0 0 1-18 0" stroke="${hc}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
+  if(state==="Yes") s+=`<g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 90l-4 12M32 100l-4 12M88 96l-4 12M104 88l-4 12M76 126l-4 12M24 128l-4 12M100 124l-4 12"/></g>`;
+  if(state==="Maybe") s+=`<g stroke="${blue}" stroke-width="3.5" stroke-linecap="round"><path d="M14 92l-4 12M32 104l-4 12M24 130l-4 12"/></g>
+    <circle cx="96" cy="124" r="19" fill="#0B0F1C" stroke="${blue}" stroke-width="4"/><text x="96" y="132" text-anchor="middle" font-size="24" font-weight="700" fill="${cream}" font-family="inherit">?</text>`;
+  if(no) s+=`<circle cx="60" cy="82" r="48" fill="none" stroke="#0B0F1C" stroke-width="17"/><circle cx="60" cy="82" r="48" fill="none" stroke="${red}" stroke-width="9"/>
+    <path d="M26 48L94 116" stroke="#0B0F1C" stroke-width="17" stroke-linecap="round"/><path d="M26 48L94 116" stroke="${red}" stroke-width="9" stroke-linecap="round"/>`;
   return `<svg viewBox="0 0 120 160" role="img" aria-hidden="true">${s}</svg>`;
 }
 function renderVerdict(){
@@ -739,14 +734,14 @@ function renderNow(){
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
   let sun="", tom="";
   if(wx){ const d=wx.daily;
-    sun=`Sunrise ${d.sunrise[0].slice(11,16)}, sunset ${d.sunset[0].slice(11,16)}`;
+    sun=`Sunrise ${t12(d.sunrise[0].slice(11,16))}, sunset ${t12(d.sunset[0].slice(11,16))}`;
     if(d.time.length>1){ const pr=d.precipitation_probability_max[1];
       tom=`Tomorrow: ${Math.round(d.temperature_2m_min[1])} to ${Math.round(d.temperature_2m_max[1])}°, ${WX_TEXT(d.weather_code[1]).toLowerCase()}${pr>=30?", "+pr+"% chance of rain":""}`; } }
   const rn=rateNow(), h=view&&view.hero; let g="";
   if(tom) g+=`<div class="l">${tom}</div>`;
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
-  el.innerHTML=`<div><div class="bigclock">${hhmm(n)}</div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${g?`<div class="glance">${g}</div>`:""}`;
+  el.innerHTML=`<div><div class="bigclock">${clockParts(n).t}<span class="ap">${clockParts(n).ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${g?`<div class="glance">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
@@ -794,7 +789,8 @@ function draw(){ drawDay(); drawWeek(); drawGas(); drawHour(); }
 function render(){ compute(); renderHero(); renderGas(); renderNow(); draw(); }
 function setStatus(kind,text){ const s=$("status"); s.className="status "+kind; $("statusText").textContent=text; }
 function showNote(msg){ $("noteText").textContent=msg; $("note").hidden=!msg; }
-const hhmm = d => d.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const hhmm = d => d.toLocaleTimeString("en-GB",{timeZone:TZ,hour:"numeric",minute:"2-digit",hour12:true}).replace(/\s/g,"").toLowerCase();
+const clockParts = d => { const x=hhmm(d); return {t:x.slice(0,-2), ap:x.slice(-2)}; };
 
 function explain(e){
   if(e&&(e.status===401||e.status===403||e.status===404)) return "Octopus didn't accept the API key or account number. Check them in settings.";
