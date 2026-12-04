@@ -152,6 +152,10 @@ export default {
         return reply({ uprn, fetched: new Date().toISOString(), items: await schedule(uprn) }, 200, env, 3600);
       }
       if (u.pathname === "/thermo" && u.searchParams.get("diag")) return reply(await diagnose(env), 200, env);
+      if (u.pathname === "/thermo" && u.searchParams.get("all")) {
+        const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token;
+        return reply(await tuya(env, "/v2.0/cloud/thing/" + env.TUYA_DEVICE + "/shadow/properties", tok), 200, env);
+      }
       if (u.pathname === "/thermo") return reply(await thermostat(env), 200, env, 30);
       return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
