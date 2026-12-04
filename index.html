@@ -211,7 +211,19 @@ header{text-shadow:0 1px 14px rgba(5,8,20,.7)}
 .tile.yes{box-shadow:none}
 .tile .v{font-weight:700}
 .card,.pane{border-color:rgba(255,255,255,.05)}
-.hint{color:var(--muted);font-size:.85rem;margin:-.3rem 0 .6rem}
+.hint{color:var(--muted);font-size:.85rem;margin:.2rem 0 .7rem;line-height:1.4}
+#binAuto{margin:.3rem 0 1rem}
+#binAuto .hint{margin:.5rem 0 0}
+#binAuto .btn{width:100%}
+.addrsel{width:100%;margin-top:.7rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;font:inherit;min-height:44px}
+.mvhead{font-weight:700;margin:1rem 0 0}
+.mvrow{display:grid;grid-template-columns:1fr 1fr 44px;gap:.5rem;align-items:end;margin:.5rem 0;padding:.6rem;border:1px solid var(--line);border-radius:12px}
+.mvrow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
+.mvrow input,.mvrow select{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;font:inherit;min-height:44px}
+.mvrow .mvx{min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:1.2rem}
+.mvrow .mvwhat{grid-column:1/3}
+.mvrow .mvwhat[hidden]{display:none}
+.btn.ghost{width:100%;background:transparent;border:1px dashed var(--line);margin-top:.3rem}
 #fCoords{margin-bottom:.8rem;color:var(--muted)}#fCoords summary{cursor:pointer;padding:.3rem 0}
 img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4rem 0}
 .card.now .sun{color:rgba(238,241,250,.88)}
@@ -290,13 +302,15 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
       <div id="binAuto" hidden>
         <p class="hint">Automatic: find your collections from the council using your postcode, so holiday changes are picked up for you.</p>
         <button type="button" class="btn" id="bFind">Find my address</button>
-        <select id="fAddr" hidden></select>
+        <select id="fAddr" class="addrsel" hidden></select>
         <p class="hint" id="binAutoMsg"></p>
       </div>
       <p class="hint">Or enter your schedule by hand. Add each bin once. Pick the collection day, how often, and the date of any one collection, past or future.</p>
       <div id="binRows"></div>
-      <label>Moved or skipped dates<input id="fMoves" type="text" spellcheck="false" placeholder="2026-12-25>2026-12-27, 2027-01-01"></label>
-      <p class="hint">Write "from>to" for a moved collection, or just the date for a skipped one. Separate with commas.</p>
+      <div class="mvhead">Holiday changes</div>
+      <p class="hint">If a collection is moved or skipped, add it here. Pick the usual date, then say what happens.</p>
+      <div id="mvRows"></div>
+      <button type="button" class="btn ghost" id="mvAdd">Add a change</button>
     </details>
     <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fFx" style="width:auto;margin:0"> Animated background (turn off for older tablets)</label>
     <div class="err" id="fErr" role="alert"></div>
@@ -1109,6 +1123,23 @@ async function refresh(){
 }
 
 /* ---------- setup sheet ---------- */
+function mvRow(a,b,kind){
+  return `<div class="mvrow"><label>Usual date<input type="date" data-m="a" value="${a||""}"></label>
+  <label>What happens<select data-m="k"><option value="move"${kind==="move"?" selected":""}>Moved</option><option value="skip"${kind==="skip"?" selected":""}>Skipped</option></select></label>
+  <button type="button" class="mvx" aria-label="Remove this change">×</button>
+  <label class="mvwhat" ${kind==="skip"?"hidden":""}>New date<input type="date" data-m="b" value="${b||""}"></label></div>`; }
+function mvRender(m){
+  $("mvRows").innerHTML=Object.keys(m).sort().map(a=>mvRow(a,m[a],m[a]?"move":"skip")).join("");
+}
+function mvRead(){
+  const out=[]; document.querySelectorAll("#mvRows .mvrow").forEach(r=>{
+    const a=r.querySelector('[data-m=a]').value, k=r.querySelector('[data-m=k]').value, b=r.querySelector('[data-m=b]').value;
+    if(a) out.push(k==="move"&&b?a+">"+b:a); });
+  return out.join(", ");
+}
+$("mvAdd").onclick=()=>{ $("mvRows").insertAdjacentHTML("beforeend",mvRow("","","move")); };
+$("mvRows").addEventListener("click",e=>{ if(e.target.classList.contains("mvx")) e.target.closest(".mvrow").remove(); });
+$("mvRows").addEventListener("change",e=>{ if(e.target.dataset.m==="k"){ e.target.closest(".mvrow").querySelector(".mvwhat").hidden=e.target.value==="skip"; } });
 function binRowsRender(){
   const opt=(o,v)=>Object.keys(o).map(k=>`<option value="${k}"${k===v?" selected":""}>${o[k]}</option>`).join(""), cols={}; Object.keys(BIN_COL).forEach(k=>cols[k]=k[0].toUpperCase()+k.slice(1));
   const days={}; BIN_DAYS.forEach((d,i)=>days[i]=d);
@@ -1117,7 +1148,7 @@ function binRowsRender(){
     <label>Bin colour<select data-f="c">${opt(cols,b.c||"grey")}</select></label><label>Lid colour<select data-f="lid">${opt(cols,b.lid||b.c||"grey")}</select></label>
     <label>Day<select data-f="dow">${opt(days,String(b.dow!=null?b.dow:5))}</select></label><label>How often<select data-f="every">${opt({1:"Every week",2:"Every 2 weeks"},String(b.every||1))}</select></label>
     <label>A collection date<input data-f="ref" type="date" value="${b.ref||""}"></label></div>`; }
-  $("binRows").innerHTML=h; $("fMoves").value=binCfg.moves||""; $("fBins").open=false;
+  $("binRows").innerHTML=h; mvRender(binMoves()); $("fBins").open=false;
   $("binAuto").hidden=!BINS_API; $("fAddr").hidden=true; $("binAutoMsg").textContent=binCfg.uprn?("Using: "+(binCfg.addr||"your saved address")+"."):"";
 }
 async function findAddresses(){
@@ -1129,14 +1160,14 @@ async function findAddresses(){
     if(!r.ok) throw new Error(j.error||"HTTP "+r.status);
     if(!j.addresses.length){ msg.textContent="No addresses found for that postcode. This only works for North Tyneside postcodes. You can enter your schedule by hand instead."; return; }
     $("fAddr").innerHTML='<option value="">Choose your address</option>'+j.addresses.map(a=>`<option value="${a.uprn}">${a.address.replace(/</g,"&lt;")}</option>`).join("")+'<option value="__none">Use my own schedule instead</option>';
-    $("fAddr").hidden=false; msg.textContent="Pick your address, then save.";
+    $("fAddr").hidden=false; msg.textContent="Choose your address above, then save.";
   }catch(e){ msg.textContent="Couldn't look up addresses ("+e.message+"). You can enter your schedule by hand instead."; }
 }
 $("bFind").onclick=findAddresses;
 function binRowsRead(){
   const bins=[...document.querySelectorAll("#binRows .brow")].map(r=>{ const g=f=>r.querySelector(`[data-f=${f}]`).value; return {n:g("n").trim(),c:g("c"),lid:g("lid"),dow:+g("dow"),every:+g("every"),ref:g("ref")}; }).filter(b=>b.n&&b.ref);
   const ad=$("fAddr"), picked=!ad.hidden&&ad.selectedIndex>0, uprn=picked?(ad.value==="__none"?"":ad.value):(binCfg.uprn||"");
-  saveBins({bins,moves:$("fMoves").value.trim(),uprn:uprn||"",addr:picked&&uprn?ad.options[ad.selectedIndex].text:(uprn?binCfg.addr||"":"")}); renderNow(); if(uprn) fetchBinCache();
+  saveBins({bins,moves:mvRead(),uprn:uprn||"",addr:picked&&uprn?ad.options[ad.selectedIndex].text:(uprn?binCfg.addr||"":"")}); renderNow(); if(uprn) fetchBinCache();
 }
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
