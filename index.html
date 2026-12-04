@@ -304,6 +304,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
         <button type="button" class="btn" id="bFind">Find my address</button>
         <select id="fAddr" class="addrsel" hidden></select>
         <p class="hint" id="binAutoMsg"></p>
+        <button type="button" class="btn ghost" id="bOff" hidden>Stop using council dates</button>
       </div>
       <p class="hint">Or enter your schedule by hand. Add each bin once. Pick the collection day, how often, and the date of any one collection, past or future.</p>
       <div id="binRows"></div>
@@ -1149,7 +1150,7 @@ function binRowsRender(){
     <label>Day<select data-f="dow">${opt(days,String(b.dow!=null?b.dow:5))}</select></label><label>How often<select data-f="every">${opt({1:"Every week",2:"Every 2 weeks"},String(b.every||1))}</select></label>
     <label>A collection date<input data-f="ref" type="date" value="${b.ref||""}"></label></div>`; }
   $("binRows").innerHTML=h; mvRender(binMoves()); $("fBins").open=false;
-  $("binAuto").hidden=!BINS_API; $("fAddr").hidden=true; $("binAutoMsg").textContent=binCfg.uprn?("Using: "+(binCfg.addr||"your saved address")+"."):"";
+  $("binAuto").hidden=!BINS_API; $("fAddr").hidden=true; $("binAutoMsg").textContent=binCfg.uprn?("Using council dates for: "+(binCfg.addr||"your saved address")+". Your own bins below are ignored while this is on."):""; $("bOff").hidden=!binCfg.uprn;
 }
 async function findAddresses(){
   const msg=$("binAutoMsg"), pc=$("fPost").value.trim()||(loc&&loc.pc)||"";
@@ -1164,6 +1165,7 @@ async function findAddresses(){
   }catch(e){ msg.textContent="Couldn't look up addresses ("+e.message+"). You can enter your schedule by hand instead."; }
 }
 $("bFind").onclick=findAddresses;
+$("bOff").onclick=()=>{ saveBins(Object.assign({},binCfg,{uprn:"",addr:""})); $("bOff").hidden=true; $("fAddr").hidden=true; $("binAutoMsg").textContent="Now using your own schedule below. Fill it in and save."; $("fBins").open=true; renderNow(); };
 function binRowsRead(){
   const bins=[...document.querySelectorAll("#binRows .brow")].map(r=>{ const g=f=>r.querySelector(`[data-f=${f}]`).value; return {n:g("n").trim(),c:g("c"),lid:g("lid"),dow:+g("dow"),every:+g("every"),ref:g("ref")}; }).filter(b=>b.n&&b.ref);
   const ad=$("fAddr"), picked=!ad.hidden&&ad.selectedIndex>0, uprn=picked?(ad.value==="__none"?"":ad.value):(binCfg.uprn||"");
