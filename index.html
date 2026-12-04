@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#0B0F1C; --card:#151B2E; --line:#262E48; --ink:#EEF1FA; --muted:#98A2C0;
+  --bg:#0B0F1C; --card:#151B2E; --line:#262E48; --ink:#EEF1FA; --muted:#A9B3CF;
   --night:#1BA5B0; --day:#D68A12; --gas:#E2559E;
   --r:22px;
 }
@@ -159,10 +159,46 @@ main[hidden]{display:none}
   .art{flex:none;height:190px}
   header{flex-wrap:wrap}
 }
+/* living background and glass */
+#scene{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0B0F1C}
+#scene svg{position:absolute;inset:0;width:100%;height:100%}
+.app{position:relative;z-index:1}
+.cl{animation:drift linear infinite}@keyframes drift{from{transform:translateX(0)}to{transform:translateX(2300px)}}
+.rd{animation:rain linear infinite}@keyframes rain{from{transform:translate(0,-120px)}to{transform:translate(-90px,1050px)}}
+.sf{animation:snow linear infinite}@keyframes snow{0%{transform:translate(0,-30px)}50%{transform:translate(28px,480px)}100%{transform:translate(-12px,980px)}}
+.lf,.sm,.ff,.st{transform-box:fill-box;transform-origin:center}
+.lf{animation:leaf linear infinite}@keyframes leaf{0%{transform:translate(0,-30px) rotate(0)}100%{transform:translate(-160px,980px) rotate(540deg)}}
+.st{animation:tw ease-in-out infinite}@keyframes tw{0%,100%{opacity:.25}50%{opacity:1}}
+.sm{animation:smoke ease-out infinite}@keyframes smoke{0%{transform:translate(0,0) scale(.6);opacity:.5}100%{transform:translate(10px,-60px) scale(1.7);opacity:0}}
+.fg{animation:fogd linear infinite alternate}@keyframes fogd{from{transform:translateX(-120px)}to{transform:translateX(120px)}}
+.ff{animation:ffl ease-in-out infinite}@keyframes ffl{0%,100%{opacity:.1;transform:translate(0,0)}50%{opacity:1;transform:translate(14px,-18px)}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;animation:fl 11s infinite}@keyframes fl{0%,92%,100%{opacity:0}93%{opacity:.35}94%{opacity:0}95%{opacity:.25}96%{opacity:0}}
+.lite .cl,.lite .rd,.lite .sf,.lite .lf,.lite .st,.lite .sm,.lite .fg,.lite .ff{animation:none}
+.card{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);border:1px solid rgba(255,255,255,.07)}
+.lite .card,.lite .pane,.lite .tabs,.lite .brand,.lite .meta{-webkit-backdrop-filter:none;backdrop-filter:none}
+.lite .card{background:rgba(13,18,34,.9)}
+.tile{background:rgba(6,9,20,.5)}
+.tabs,.brand,.meta{background:rgba(13,18,34,.62);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:999px}
+.brand{padding:.35rem 1.1rem .35rem .8rem}
+.meta{padding:.1rem .5rem .1rem 1.1rem}
+.card.now{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:.2rem .4rem 0;isolation:isolate}
+.card.now::before{content:"";position:absolute;z-index:-1;left:-2rem;top:-2.5rem;width:26rem;height:19rem;background:radial-gradient(closest-side,rgba(6,9,22,.45),transparent);pointer-events:none}
+.card.now .bigclock,.card.now .bigdate,.card.now .sun{text-shadow:0 2px 18px rgba(5,8,20,.55)}
+.pane{background:rgba(13,18,34,.74);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
+.glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
+.outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.outside .o{display:grid;gap:.15rem;align-content:start}
+.outside .k{color:var(--muted);font-size:.9rem}
+.outside b{font-size:clamp(2rem,6vmin,3.6rem);font-weight:800;letter-spacing:-.03em;line-height:1}
+.outside small{font-size:.4em;font-weight:600;color:var(--muted);margin-left:.15em;letter-spacing:0}
+.spark{width:100%;height:1.7rem;margin-top:.3rem}
+.nowtop{display:grid;gap:1.1rem}
+.outside .s{color:var(--muted);font-size:.9rem}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="scene" aria-hidden="true"></div>
 <div class="app" id="app">
   <header>
     <div class="brand">
@@ -221,6 +257,7 @@ main[hidden]{display:none}
       <label>Weather latitude<input id="fLat" inputmode="decimal" spellcheck="false"></label>
       <label>Weather longitude<input id="fLon" inputmode="decimal" spellcheck="false"></label>
     </div>
+    <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fFx" style="width:auto;margin:0"> Animated background (turn off for older tablets)</label>
     <div class="err" id="fErr" role="alert"></div>
     <div class="btns">
       <button class="btn primary" type="submit">Save and connect</button>
@@ -236,7 +273,7 @@ main[hidden]{display:none}
 /* ---------- constants ---------- */
 const TZ = "Europe/London";
 const LS = "home-energy-v1";
-const COL = { night:"#1BA5B0", day:"#D68A12", gas:"#E2559E", ink:"#EEF1FA", muted:"#98A2C0", line:"#262E48", card:"#151B2E" };
+const COL = { night:"#1BA5B0", day:"#D68A12", gas:"#E2559E", ink:"#EEF1FA", muted:"#A9B3CF", line:"#262E48", card:"#151B2E" };
 // Used only when Octopus does not return a rate for a half-hour (values from the Nov 2026 bill, inc VAT).
 const FB = { nightP:7.62, dayP:30.82, standingP:60.21, gasP:7.55*1.05, gasStandingP:27.46*1.05, m3ToKwh:1.02264*40.4/3.6 };
 const $ = id => document.getElementById(id);
@@ -568,30 +605,32 @@ function setLoc(){
   const changed=lat!==loc.lat||lon!==loc.lon; loc={lat,lon};
   try{ localStorage.setItem(LS+"-loc",JSON.stringify(loc)); }catch(e){}
   if(changed){ wx=null; refreshWx(); }
+  FXpref=$("fFx").checked; try{ localStorage.setItem(LS+"-fx",FXpref?"on":"off"); }catch(e){}
+  FX=FXpref&&!RM; document.body.classList.toggle("lite",!FX); updateScene(true);
   return true;
 }
 const addDays=(key,n)=>new Date(Date.UTC(+key.slice(0,4),+key.slice(5,7)-1,+key.slice(8,10)+n)).toISOString().slice(0,10);
 const pad2=n=>String(n).padStart(2,"0");
 
 function sampleWx(){
-  const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[]};
+  const ks=localKS(new Date()), o={time:[],temperature_2m:[],apparent_temperature:[],precipitation_probability:[],precipitation:[],weather_code:[],wind_speed_10m:[],wind_gusts_10m:[],relative_humidity_2m:[]};
   for(let d=0;d<3;d++) for(let hr=0;hr<24;hr++){
     o.time.push(`${addDays(ks.key,d)}T${pad2(hr)}:00`);
     const t=5+4*Math.sin((hr-9)/24*2*Math.PI), rain=d===0&&hr>=14&&hr<=16;
     o.temperature_2m.push(+t.toFixed(1)); o.apparent_temperature.push(+(t-3).toFixed(1));
     o.precipitation_probability.push(rain?80:(d===0&&hr>=12&&hr<14)?35:8); o.precipitation.push(rain?(hr===15?1.2:.4):0);
-    o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.wind_speed_10m.push(14); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
+    o.weather_code.push(rain?63:(hr>=7&&hr<=16?3:2)); o.wind_speed_10m.push(14); o.relative_humidity_2m.push(Math.round(78+12*Math.sin(hr/24*6.28))); o.wind_gusts_10m.push(d===0&&hr>=14?33:24);
   }
   const days=[0,1,2].map(d=>addDays(ks.key,d));
   return { fetchedAt:new Date(), hourly:o,
-    current:{temperature_2m:6.2,apparent_temperature:3.1,weather_code:3,wind_speed_10m:14,wind_gusts_10m:26},
+    current:{temperature_2m:6.2,relative_humidity_2m:87,apparent_temperature:3.1,weather_code:3,wind_speed_10m:14,wind_gusts_10m:26},
     daily:{time:days,weather_code:[63,3,61],temperature_2m_max:[9,8,10],temperature_2m_min:[3,2,4],sunrise:days.map(k=>k+"T08:02"),sunset:days.map(k=>k+"T15:47"),precipitation_probability_max:[80,40,70]} };
 }
 async function fetchWx(){
   if(SAMPLE_WX){ wx=sampleWx(); return; }
   const u="https://api.open-meteo.com/v1/forecast?latitude="+loc.lat+"&longitude="+loc.lon
-    +"&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m"
-    +"&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
+    +"&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m"
+    +"&hourly=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m"
     +"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max"
     +"&wind_speed_unit=mph&timezone=Europe%2FLondon&forecast_days=3";
   const r=await fetch(u); if(!r.ok) throw new Error("HTTP "+r.status);
@@ -600,7 +639,7 @@ async function fetchWx(){
 async function refreshWx(){
   try{ await fetchWx(); wxErr=""; }
   catch(e){ console.error(e); wxErr = wx ? "" : "Couldn't load the forecast. Check the internet connection. It will try again shortly."; }
-  renderNow(); renderVerdict(); drawHour();
+  renderNow(); renderVerdict(); drawHour(); updateScene();
 }
 const WX_TEXT=c=>c===0?"Clear":c===1?"Mostly clear":c===2?"Partly cloudy":c===3?"Cloudy":(c===45||c===48)?"Fog":(c>=51&&c<=55)?"Drizzle":(c===56||c===57)?"Freezing drizzle":c===61?"Light rain":c===63?"Rain":c===65?"Heavy rain":(c===66||c===67)?"Freezing rain":c===71?"Light snow":c===73?"Snow":c===75?"Heavy snow":c===77?"Snow grains":c===80?"Light showers":c===81?"Showers":c===82?"Heavy showers":(c===85||c===86)?"Snow showers":c===95?"Thunderstorm":c>=96?"Thunderstorm with hail":"Unsettled";
 function wIcon(c,day){
@@ -729,19 +768,33 @@ function rateNow(){
   const s=h.slots[ks]||h.slots.find(x=>x&&x.cheap===nowC);
   return { cheap:nowC, until:slotTime(k), p:s?s.p:(nowC?h.pn:h.pd) };
 }
+function spark(vals,color){
+  const w=120,h=30,lo=Math.min(...vals),hi=Math.max(...vals),r=(hi-lo)||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-3-(v-lo)/r*(h-6)).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
 function renderNow(){
   const el=$("nowCard"); if(!el) return;
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
-  let sun="", tom="";
+  let sun="", tom="", outside="";
   if(wx){ const d=wx.daily;
     sun=`Sunrise ${t12(d.sunrise[0].slice(11,16))}, sunset ${t12(d.sunset[0].slice(11,16))}`;
     if(d.time.length>1){ const pr=d.precipitation_probability_max[1];
-      tom=`Tomorrow: ${Math.round(d.temperature_2m_min[1])} to ${Math.round(d.temperature_2m_max[1])}°, ${WX_TEXT(d.weather_code[1]).toLowerCase()}${pr>=30?", "+pr+"% chance of rain":""}`; } }
+      tom=`Tomorrow: ${Math.round(d.temperature_2m_min[1])} to ${Math.round(d.temperature_2m_max[1])}°, ${WX_TEXT(d.weather_code[1]).toLowerCase()}${pr>=30?", "+pr+"% chance of rain":""}`; }
+    const c=wx.current, dd=wxD();
+    if(c&&dd&&c.temperature_2m!=null){
+      const h=wx.hourly, ts=dd.idx.map(i=>h.temperature_2m[i]), hs=h.relative_humidity_2m?dd.idx.map(i=>h.relative_humidity_2m[i]):[], hum=c.relative_humidity_2m;
+      outside=`<div class="pane outside" role="group" aria-label="Outside now">
+        <div class="o"><span class="k">Temperature</span><b>${c.temperature_2m.toFixed(1)}<small>°C</small></b>${ts.length>1?spark(ts,"#EEF1FA"):""}<span class="s">Feels like ${Math.round(c.apparent_temperature)}°</span></div>
+        ${hum!=null?`<div class="o"><span class="k">Humidity</span><b>${Math.round(hum)}<small>%</small></b>${hs.length>1?spark(hs,"#8FB0FF"):""}<span class="s">Wind ${Math.round(c.wind_speed_10m)} mph</span></div>`:""}
+      </div>`;
+    } }
   const rn=rateNow(), h=view&&view.hero; let g="";
   if(tom) g+=`<div class="l">${tom}</div>`;
   if(rn) g+=`<div class="l"><i class="sw" style="background:${rn.cheap?COL.night:COL.day}"></i><span>${rn.cheap?"Night rate":"Day rate"} until ${rn.until}</span><span class="m">${rn.p.toFixed(2)}p per kWh</span></div>`;
   if(h) g+=`<div class="l"><span>${relLabel(h.key)==="Yesterday"?"Yesterday":dName(h.key,{weekday:"long"})}: ${kwhF(h.kwh)} kWh, ${gbp(h.totalP)}</span></div>`;
-  el.innerHTML=`<div><div class="bigclock">${clockParts(n).t}<span class="ap">${clockParts(n).ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${g?`<div class="glance">${g}</div>`:""}`;
+  const cp=clockParts(n);
+  el.innerHTML=`<div class="nowtop"><div><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
@@ -784,6 +837,101 @@ function setView(v){
   hideTips(); requestAnimationFrame(draw);
 }
 
+/* ---------- living background (original artwork, drawn in code) ---------- */
+const OV=Object.fromEntries((HASH.match(/\b[wts]=\w+/g)||[]).map(x=>x.split("=")));
+const RM=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+function loadFx(){ try{ return localStorage.getItem(LS+"-fx")!=="off"; }catch(e){ return true; } }
+let FXpref=loadFx(), FX=FXpref&&!RM, sceneSig="";
+function hx(c){ return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16)); }
+function mixc(a,b,t){ const A=hx(a),B=hx(b); return "#"+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,"0")).join(""); }
+function rngf(seed){ return ()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function seasonNow(){ if(OV.s) return OV.s; const m=+localKS(new Date()).key.slice(5,7); return m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter"; }
+function wClass(c){ if(c<=1) return "clear"; if(c===2) return "partly"; if(c===3) return "cloudy"; if(c===45||c===48) return "fog"; if(c>=51&&c<=57) return "drizzle"; if((c>=61&&c<=67)||(c>=80&&c<=82)) return "rain"; if((c>=71&&c<=77)||c===85||c===86) return "snow"; if(c>=95) return "storm"; return "cloudy"; }
+function sceneState(){
+  const n=new Date(), ks=localKS(n), mins=ks.slot*30+n.getUTCMinutes()%30, toM=t=>+t.slice(0,2)*60+ +t.slice(3,5);
+  let rise=480,set=960; if(wx&&wx.daily&&wx.daily.sunrise){ rise=toM(wx.daily.sunrise[0].slice(11,16)); set=toM(wx.daily.sunset[0].slice(11,16)); }
+  let phase=(mins<rise-40||mins>set+40)?"night":mins<=rise+40?"dawn":mins>=set-40?"dusk":"day";
+  if(OV.t) phase=OV.t;
+  const code=wx&&wx.current?wx.current.weather_code:2, wc=OV.w||wClass(code);
+  return { phase, wc, heavy:!OV.w&&[65,67,82,75,86].includes(code), season:seasonNow(), sunT:Math.min(1,Math.max(0,(mins-rise)/(set-rise))), temp:wx&&wx.current?wx.current.temperature_2m:8 };
+}
+const SKY={day:["#4F8FCB","#A9CFE6"],dawn:["#56649B","#F0B08A"],dusk:["#383C72","#EE9870"],night:["#0A1230","#243666"]};
+const HILL={spring:["#9CCB9E","#79B68A","#58997A","#3A7861"],summer:["#8AC08A","#66A678","#478A68","#2D6B54"],autumn:["#D8B98D","#C58D59","#9B6B45","#5E4A37"],winter:["#DCE5EF","#C3D2E2","#A7BBD1","#7D96B1"]};
+const TREE={spring:"#2F6B55",summer:"#245C48",autumn:"#33553F",winter:"#34505E"};
+function scenePal(st){
+  const g={clear:0,partly:.2,cloudy:.45,fog:.55,drizzle:.5,rain:.65,snow:.45,storm:.75}[st.wc];
+  const greyc={day:"#8793A2",dawn:"#6A6C80",dusk:"#5F6078",night:"#1A2134"}[st.phase];
+  const tint={day:["#FFFFFF",0],dawn:["#E8906C",.14],dusk:["#E8906C",.16],night:["#0A1230",.66]}[st.phase];
+  const adj=(c,k=1)=>mixc(mixc(c,greyc,g*.35*k),tint[0],tint[1]);
+  const hills=HILL[st.season].map((c,i)=>adj(c));
+  const tr=TREE[st.season];
+  return { top:mixc(SKY[st.phase][0],greyc,g), bot:mixc(SKY[st.phase][1],greyc,g*.85), hills,
+    treeFar:adj(mixc(HILL[st.season][0],tr,.35)), treeMid:adj(mixc(HILL[st.season][1],tr,.6)), treeNear:adj(mixc(tr,"#0A1228",.15)), treeFore:adj(mixc(tr,"#0A1228",.4)),
+    cloud:st.phase==="night"?mixc("#33405F",greyc,g*.3):st.phase==="day"?mixc("#FFFFFF",greyc,g*.8):mixc("#FFE3CF",greyc,g*.5),
+    sun:st.phase==="day"?"#FFF1B8":"#FFC38A", rain:st.phase==="night"?"#9FB4E0":"#E6F0FF", fog:st.phase==="night"?"#6D7893":"#E9EEF3",
+    lake1:mixc(mixc(SKY[st.phase][1],greyc,g*.85),HILL[st.season][1],.3), lake2:mixc(mixc(SKY[st.phase][1],greyc,g*.85),HILL[st.season][2],.55) };
+}
+function hillPath(rn,base,amp,f1,f2){ const p1=rn()*6,p2=rn()*6, y=x=>base+amp*(Math.sin(x/f1+p1)+.5*Math.sin(x/f2+p2)); let d="M-20,900"; for(let x=-20;x<=1620;x+=20) d+=`L${x},${y(x).toFixed(1)}`; return {d:d+"L1620,900Z",y}; }
+function pine(x,y,h,c,snow){ const w=h*.3;
+  let o=`<path d="M${x} ${y-h}L${x-w*.55} ${y-h*.62}L${x-w*.3} ${y-h*.62}L${x-w*.8} ${y-h*.3}L${x-w*.45} ${y-h*.3}L${x-w} ${y}L${x+w} ${y}L${x+w*.45} ${y-h*.3}L${x+w*.8} ${y-h*.3}L${x+w*.3} ${y-h*.62}L${x+w*.55} ${y-h*.62}Z" fill="${c}"/>`;
+  if(snow) o+=`<path d="M${x} ${y-h}L${x-w*.5} ${y-h*.64}L${x+w*.5} ${y-h*.64}Z" fill="#F4F8FC" opacity=".92"/>`; return o; }
+function cloudShape(w,fill,op){ return `<g fill="${fill}" opacity="${op}"><ellipse cx="0" cy="0" rx="${w*.5}" ry="${w*.14}"/><circle cx="${-w*.18}" cy="${-w*.1}" r="${w*.17}"/><circle cx="${w*.05}" cy="${-w*.18}" r="${w*.22}"/><circle cx="${w*.26}" cy="${-w*.08}" r="${w*.15}"/></g>`; }
+function particles(st,P){
+  if(!FX) return "";
+  const rn=rngf(5), R=(a,b)=>a+rn()*(b-a); let s="";
+  if(["rain","drizzle","storm"].includes(st.wc)){
+    const n=st.wc==="drizzle"?45:(st.heavy||st.wc==="storm")?150:90, op=st.wc==="drizzle"?.35:.55;
+    for(let i=0;i<n;i++){ const x=R(-100,1750); s+=`<line class="rd" x1="${x.toFixed(0)}" y1="0" x2="${(x-4).toFixed(0)}" y2="${R(26,46).toFixed(0)}" stroke="${P.rain}" stroke-width="${R(1.2,2.4).toFixed(1)}" stroke-linecap="round" opacity="${op}" style="animation-duration:${R(.55,1.05).toFixed(2)}s;animation-delay:${(-R(0,1.2)).toFixed(2)}s"/>`; }
+  }
+  if(st.wc==="snow") for(let i=0;i<80;i++) s+=`<circle class="sf" cx="${R(-50,1650).toFixed(0)}" cy="0" r="${R(1.5,4.2).toFixed(1)}" fill="#fff" opacity="${R(.5,.9).toFixed(2)}" style="animation-duration:${R(9,17).toFixed(1)}s;animation-delay:${(-R(0,17)).toFixed(1)}s"/>`;
+  if(st.wc==="fog") for(let i=0;i<3;i++) s+=`<rect class="fg" x="-300" y="${420+i*110}" width="2200" height="130" rx="65" fill="${P.fog}" opacity=".2" style="animation-duration:${40+i*15}s"/>`;
+  const calm=["clear","partly","cloudy","fog"].includes(st.wc);
+  if(calm&&st.season==="autumn"){ const cols=["#D9822B","#C0562B","#E3B23C","#9C3D24"]; for(let i=0;i<16;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="6" ry="3.2" fill="${cols[i%4]}" style="animation-duration:${R(9,16).toFixed(1)}s;animation-delay:${(-R(0,16)).toFixed(1)}s"/>`; }
+  if(calm&&st.season==="spring") for(let i=0;i<14;i++) s+=`<ellipse class="lf" cx="${R(200,1700).toFixed(0)}" cy="0" rx="5" ry="2.8" fill="#F4C6D7" opacity=".85" style="animation-duration:${R(11,18).toFixed(1)}s;animation-delay:${(-R(0,18)).toFixed(1)}s"/>`;
+  if(calm&&st.season==="summer"&&(st.phase==="night"||st.phase==="dusk")) for(let i=0;i<14;i++) s+=`<circle class="ff" cx="${R(0,1600).toFixed(0)}" cy="${R(560,820).toFixed(0)}" r="2.4" fill="#FFE98A" style="animation-duration:${R(3,6).toFixed(1)}s;animation-delay:${(-R(0,6)).toFixed(1)}s"/>`;
+  return s;
+}
+function buildScene(st){
+  const P=scenePal(st), rn=rngf(21), snow=st.season==="winter"||st.wc==="snow", night=st.phase==="night";
+  const farH=hillPath(rn,500,34,230,97), midH=hillPath(rn,590,44,310,120), nearH=hillPath(rn,745,38,260,90);
+  let s=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.top}"/><stop offset="1" stop-color="${P.bot}"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="${P.sun}" stop-opacity=".95"/><stop offset="1" stop-color="${P.sun}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.lake1}"/><stop offset="1" stop-color="${P.lake2}"/></linearGradient></defs>
+    <rect width="1600" height="900" fill="url(#sg)"/>`;
+  // stars
+  if(night&&["clear","partly"].includes(st.wc)){ const r2=rngf(9); for(let i=0;i<70;i++) s+=`<circle class="st" cx="${(r2()*1600).toFixed(0)}" cy="${(r2()*430).toFixed(0)}" r="${(.8+r2()*1.6).toFixed(1)}" fill="#fff" style="animation-duration:${(2+r2()*4).toFixed(1)}s;animation-delay:${(-r2()*6).toFixed(1)}s"/>`; }
+  // sun or moon
+  const vis={clear:1,partly:.9,cloudy:.3,fog:.25,drizzle:.12,rain:.05,snow:.18,storm:0}[st.wc];
+  if(!night){ const sx=1600*(.12+.76*st.sunT), sy=430-300*Math.sin(Math.PI*st.sunT); s+=`<circle cx="${sx}" cy="${sy}" r="150" fill="url(#glow)" opacity="${vis*.6}"/><circle cx="${sx}" cy="${sy}" r="46" fill="${P.sun}" opacity="${vis}"/>`; }
+  else s+=`<circle cx="1180" cy="170" r="130" fill="url(#glow)" opacity="${vis*.25}"/><circle cx="1180" cy="170" r="34" fill="#F2EEDC" opacity="${vis}"/><circle cx="1194" cy="162" r="30" fill="${P.top}" opacity="${vis}"/>`;
+  // clouds
+  const nc={clear:0,partly:3,cloudy:6,fog:2,drizzle:6,rain:7,snow:6,storm:7}[st.wc], rc=rngf(3);
+  for(let i=0;i<nc;i++){ const w=220+rc()*200, y=90+rc()*240, dur=160+rc()*160, dl=rc()*dur;
+    s+=`<g class="cl" style="animation-duration:${dur.toFixed(0)}s;animation-delay:-${dl.toFixed(0)}s"><g transform="translate(-450,${y.toFixed(0)})">${cloudShape(w,P.cloud,st.wc==="partly"?.9:.95)}</g></g>`; }
+  // terrain
+  const row=(H,count,hmin,hmax,col,skip)=>{ let o=""; for(let i=0;i<count;i++){ const x=(i+rn())*1600/count, h=hmin+rn()*(hmax-hmin); if(skip&&Math.abs(x-skip)<70) continue; o+=pine(x,H.y(x)+h*.1,h,col,snow); } return o; };
+  s+=`<path d="${farH.d}" fill="${P.hills[0]}"/>${row(farH,44,16,30,P.treeFar)}`;
+  s+=`<path d="${midH.d}" fill="${P.hills[1]}"/>${row(midH,30,38,68,P.treeMid,330)}`;
+  // cottage
+  const cx=330, cy=midH.y(cx)+6, lit=night||["rain","storm","snow","fog","drizzle"].includes(st.wc)||st.phase!=="day";
+  s+=`<g transform="translate(${cx} ${cy}) scale(1.5)"><rect x="-14" y="-18" width="28" height="18" fill="${mixc(P.treeNear,"#C8A98A",.35)}"/><path d="M-18 -18L0 -32L18 -18Z" fill="${mixc(P.treeFore,"#8A4B3A",.45)}"/><rect x="7" y="-33" width="5" height="10" fill="${P.treeFore}"/><rect x="-5" y="-13" width="9" height="9" rx="1.5" fill="${lit?"#FFD27A":"#E9DCC0"}" opacity="${lit?1:.7}"/></g>`;
+  if(FX&&st.temp<12) for(let i=0;i<3;i++) s+=`<circle class="sm" cx="${cx+14}" cy="${cy-50}" r="5" fill="#fff" opacity=".4" style="animation-duration:5s;animation-delay:-${i*1.7}s"/>`;
+  // lake
+  s+=`<rect x="-20" y="655" width="1640" height="115" fill="url(#lk)"/>`;
+  for(let i=0;i<7;i++) s+=`<path d="M${150+i*200} ${680+(i%3)*22}h${70+(i%2)*40}" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
+  s+=`<path d="${nearH.d}" fill="${P.hills[2]}"/>${row(nearH,15,90,150,P.treeNear)}`;
+  // foreground
+  s+=`<path d="M-20 900L-20 835Q400 800 800 840T1620 820L1620 900Z" fill="${P.hills[3]}"/>`;
+  [[60,470],[190,350],[1530,500],[1410,330]].forEach(([x,h])=>{ s+=pine(x,905,h,P.treeFore,snow); });
+  return s+particles(st,P);
+}
+function updateScene(force){
+  const el=$("scene"); if(!el) return;
+  const st=sceneState(), sig=[st.phase,st.wc,st.heavy,st.season,Math.round(st.sunT*20),st.temp<12,FX].join("|");
+  if(!force&&sig===sceneSig) return; sceneSig=sig;
+  el.innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${buildScene(st)}</svg>`+(st.wc==="storm"&&FX?'<div class="flash"></div>':"");
+}
+
 /* ---------- orchestration ---------- */
 function draw(){ drawDay(); drawWeek(); drawGas(); drawHour(); }
 function render(){ compute(); renderHero(); renderGas(); renderNow(); draw(); }
@@ -815,7 +963,7 @@ async function refresh(){
 /* ---------- setup sheet ---------- */
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  $("fLat").value=loc.lat; $("fLon").value=loc.lon; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  $("fFx").checked=FXpref; $("fLat").value=loc.lat; $("fLon").value=loc.lon; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
@@ -836,7 +984,7 @@ function tick(){
   $("dateNow").textContent=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
   const h=+new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false}).format(n)%24;
   $("app").classList.toggle("dim",h>=22||h<6);
-  const mk=hhmm(n); if(mk!==lastMinute){ lastMinute=mk; renderNow(); }
+  const mk=hhmm(n); if(mk!==lastMinute){ lastMinute=mk; renderNow(); updateScene(); }
 }
 let lastMinute="";
 setInterval(tick,15000);
@@ -856,6 +1004,7 @@ setInterval(()=>{ if(viewName==="energy"&&Date.now()-lastTouch>120000) setView("
 /* ---------- start ---------- */
 cfg = HASH.includes("demo") ? {demo:true} : loadCfg();
 tick(); renderNow(); renderVerdict();
+document.body.classList.toggle("lite",!FX); updateScene(true);
 setView(HASH.includes("energy") ? "energy" : "today");
 refreshWx();
 refresh();
