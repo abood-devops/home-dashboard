@@ -1,0 +1,109 @@
+// Bin lookup service for the home dashboard (Cloudflare Worker, free plan).
+// It does what a browser cannot: asks North Tyneside Council's public website for the
+// addresses at a postcode, and for the collection dates at one address (UPRN).
+// Only two routes: /addresses?postcode=NE28 9UE   and   /schedule?uprn=123456789
+// Nothing is stored or logged by this code.
+
+const BASE = "https://www.northtyneside.gov.uk";
+const PAGE = BASE + "/waste-collection-schedule";
+const UA = "Mozilla/5.0 (compatible; HomeDashboard/1.0; personal use)";
+const PC = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+
+const cors = env => ({
+  "Access-Control-Allow-Origin": (env && env.ALLOW_ORIGIN) || "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type",
+  "Vary": "Origin"
+});
+const reply = (obj, status, env, maxAge) => new Response(JSON.stringify(obj), {
+  status, headers: { ...cors(env), "content-type": "application/json", "cache-control": "public, max-age=" + (maxAge || 0) }
+});
+
+const decode = s => s.replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const textOf = h => decode(h.replace(/<[^>]*>/g, " "));
+const attr = (tag, name) => { const m = new RegExp("\\b" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i").exec(tag); return m ? decode(m[1] != null ? m[1] : m[2]) : ""; };
+
+function keepCookies(res, jar) { (res.headers.getSetCookie ? res.headers.getSetCookie() : []).forEach(c => { const kv = c.split(";")[0]; jar[kv.split("=")[0]] = kv; }); }
+const cookieOf = jar => Object.values(jar).join("; ");
+
+export function findPostcodeForm(html) {
+  const forms = html.match(/<form\b[\s\S]*?<\/form>/gi) || [];
+  for (const f of forms) {
+    const inputs = (f.match(/<input\b[^>]*>/gi) || []).map(t => ({ name: attr(t, "name"), id: attr(t, "id"), type: (attr(t, "type") || "text").toLowerCase(), value: attr(t, "value"), checked: /\bchecked\b/i.test(t) }));
+    const pc = inputs.find(i => /postcode/i.test(i.name + " " + i.id));
+    if (!pc) continue;
+    const open = f.match(/<form\b[^>]*>/i)[0];
+    return { action: attr(open, "action"), method: (attr(open, "method") || "get").toLowerCase(), pcName: pc.name, inputs: inputs.filter(i => i.name && i.name !== pc.name && !["checkbox", "radio"].includes(i.type) || (i.checked && i.name)) };
+  }
+  return null;
+}
+
+export function parseAddresses(html) {
+  const out = [], seen = new Set();
+  const add = (uprn, address) => { if (uprn && address && !seen.has(uprn)) { seen.add(uprn); out.push({ uprn, address }); } };
+  for (const m of html.matchAll(/<a\b[^>]*href="[^"]*waste-collection-schedule\/view\/(\d+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)) add(m[1], textOf(m[2]));
+  for (const m of html.matchAll(/<option\b[^>]*value="(\d{5,})"[^>]*>([\s\S]*?)<\/option>/gi)) add(m[1], textOf(m[2]));
+  return out;
+}
+
+export function parseSchedule(html) {
+  const items = [];
+  for (const m of html.matchAll(/<li\b[^>]*class="[^"]*waste-collection__day[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)) {
+    const b = m[1], d = /datetime="(\d{4}-\d\d-\d\d)"/.exec(b), t = /waste-collection__day--type[^>]*>([^<]*)/.exec(b), c = /waste-collection__day--colour[^>]*>([^<]*)/.exec(b);
+    if (d) items.push({ date: d[1], type: t ? decode(t[1]) : "", colour: c ? decode(c[1]) : "", holiday: /public holiday|bank holiday/i.test(b) });
+  }
+  return items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+
+async function get(url, jar, extra) {
+  let res = await fetch(url, { redirect: "manual", ...extra, headers: { "user-agent": UA, cookie: cookieOf(jar), ...(extra && extra.headers) } });
+  for (let i = 0; i < 5 && res.status >= 300 && res.status < 400 && res.headers.get("location"); i++) {
+    keepCookies(res, jar);
+    res = await fetch(new URL(res.headers.get("location"), url), { redirect: "manual", headers: { "user-agent": UA, cookie: cookieOf(jar) } });
+  }
+  keepCookies(res, jar);
+  return res;
+}
+
+async function addresses(postcode) {
+  const jar = {};
+  const first = await get(PAGE, jar);
+  const form = findPostcodeForm(await first.text());
+  if (!form) throw new Error("Could not find the postcode form on the council page");
+  const fields = new URLSearchParams();
+  form.inputs.forEach(i => fields.set(i.name, i.value));
+  fields.set(form.pcName, postcode);
+  const action = new URL(form.action || PAGE, PAGE);
+  let res;
+  if (form.method === "post") res = await get(action, jar, { method: "POST", body: fields, headers: { "content-type": "application/x-www-form-urlencoded", referer: PAGE } });
+  else { action.search = fields.toString(); res = await get(action, jar); }
+  return parseAddresses(await res.text());
+}
+
+async function schedule(uprn) {
+  const res = await get(PAGE + "/view/" + uprn, {});
+  if (!res.ok) throw new Error("Council page returned " + res.status);
+  const items = parseSchedule(await res.text());
+  if (!items.length) throw new Error("No collection schedule found for that address");
+  return items;
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
+    const u = new URL(req.url);
+    try {
+      if (u.pathname === "/addresses") {
+        const pc = (u.searchParams.get("postcode") || "").trim().toUpperCase();
+        if (!PC.test(pc)) return reply({ error: "Enter a valid UK postcode" }, 400, env);
+        return reply({ postcode: pc, addresses: await addresses(pc) }, 200, env, 3600);
+      }
+      if (u.pathname === "/schedule") {
+        const uprn = (u.searchParams.get("uprn") || "").trim();
+        if (!/^\d{5,13}$/.test(uprn)) return reply({ error: "Invalid property reference" }, 400, env);
+        return reply({ uprn, fetched: new Date().toISOString(), items: await schedule(uprn) }, 200, env, 3600);
+      }
+      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn="] }, 200, env);
+    } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
+  }
+};

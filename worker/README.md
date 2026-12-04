@@ -1,0 +1,17 @@
+# Bin lookup service (one-time setup, free)
+
+The dashboard cannot read the council website directly (browsers block it), so a tiny
+free service does it. It only knows two things: the addresses at a postcode, and the
+collection dates for one address. It stores nothing.
+
+Currently supports **North Tyneside Council** only. Other councils use the manual schedule in settings.
+
+## Set up (about 5 minutes, Cloudflare free plan)
+1. Make a free account at cloudflare.com and open **Workers & Pages**.
+2. **Create** > **Create Worker**, name it `home-bins`, **Deploy**, then **Edit code**.
+3. Delete the sample code, paste in all of `bins-worker.js`, and **Deploy**.
+4. Copy the address it gives you (like `https://home-bins.yourname.workers.dev`).
+5. Put that address in `BINS_API` in `index.html` (or send it to Claude to add).
+6. Open `…/addresses?postcode=NE28 9UE` in a browser. You should see a list of addresses.
+
+Optional: in the Worker settings add a variable `ALLOW_ORIGIN` set to `https://YOURNAME.github.io` so only your dashboard can use it.

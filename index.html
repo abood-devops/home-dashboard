@@ -287,7 +287,13 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
       </div>
     </details>
     <details id="fBins"><summary>Bin collections (optional)</summary>
-      <p class="hint">Add each bin once. Pick the collection day, how often, and the date of any one collection, past or future.</p>
+      <div id="binAuto" hidden>
+        <p class="hint">Automatic: find your collections from the council using your postcode, so holiday changes are picked up for you.</p>
+        <button type="button" class="btn" id="bFind">Find my address</button>
+        <select id="fAddr" hidden></select>
+        <p class="hint" id="binAutoMsg"></p>
+      </div>
+      <p class="hint">Or enter your schedule by hand. Add each bin once. Pick the collection day, how often, and the date of any one collection, past or future.</p>
       <div id="binRows"></div>
       <label>Moved or skipped dates<input id="fMoves" type="text" spellcheck="false" placeholder="2026-12-25>2026-12-27, 2027-01-01"></label>
       <p class="hint">Write "from>to" for a moved collection, or just the date for a skipped one. Separate with commas.</p>
@@ -844,6 +850,26 @@ function loadBins(){ try{ const b=JSON.parse(localStorage.getItem(LS+"-bins")||"
 function saveBins(b){ binCfg=b; try{ localStorage.setItem(LS+"-bins",JSON.stringify(b)); }catch(e){} }
 let binCfg=loadBins();
 (function(){ const m=location.hash.match(/bins=([A-Za-z0-9_-]+)/); if(!m) return; try{ const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/"))))); if(j&&Array.isArray(j.bins)) saveBins(j); history.replaceState(null,"",location.pathname+location.search); }catch(e){} })();
+const BINS_API="";   // address of the bin lookup service (see worker/README.md)
+function loadBinCache(){ try{ return JSON.parse(localStorage.getItem(LS+"-bincache")||"null"); }catch(e){ return null; } }
+let binCache=loadBinCache();
+async function fetchBinCache(){
+  if(!BINS_API||!binCfg.uprn) return;
+  try{ const r=await fetch(BINS_API+"/schedule?uprn="+encodeURIComponent(binCfg.uprn)); if(!r.ok) throw new Error("HTTP "+r.status);
+    const j=await r.json(); if(!j.items||!j.items.length) throw new Error("empty");
+    binCache={uprn:binCfg.uprn,at:Date.now(),items:j.items}; try{ localStorage.setItem(LS+"-bincache",JSON.stringify(binCache)); }catch(e){} renderNow();
+  }catch(e){ console.error("bins",e); }
+}
+function binLook(it){
+  const col=(it.colour||"").toLowerCase(), ty=(it.type||"").toLowerCase();
+  const m=binCfg.bins.find(b=>(b.n||"").toLowerCase().includes(col)&&col)||binCfg.bins.find(b=>ty&&/food/.test(ty)&&/food/i.test(b.n))||binCfg.bins.find(b=>ty&&/recycl/.test(ty)&&/recycl/i.test(b.n))||null;
+  if(m) return {n:m.n,c:m.c,lid:m.lid};
+  const c=BIN_COL[col]?col:"grey"; return {n:(it.colour?it.colour+" bin":it.type||"Bin"),c,lid:c};
+}
+function autoDates(){
+  if(!binCfg.uprn||!binCache||binCache.uprn!==binCfg.uprn||Date.now()-binCache.at>4*86400000) return null;
+  return binCache.items.map(it=>({key:it.date,bin:binLook(it)}));
+}
 const dayNum=k=>Date.UTC(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10))/86400000;
 function binMoves(){ const m={}; String(binCfg.moves||"").split(",").map(x=>x.trim()).filter(Boolean).forEach(x=>{ const [a,b]=x.split(">").map(y=>y.trim()); if(/^\d{4}-\d\d-\d\d$/.test(a)) m[a]=/^\d{4}-\d\d-\d\d$/.test(b||"")?b:null; }); return m; }
 function binDates(fromKey,days){
@@ -856,8 +882,8 @@ function binDates(fromKey,days){
 function binSvg(b){ const bc=BIN_COL[b.c]||"#888", lc=BIN_COL[b.lid||b.c]||bc;
   return `<svg class="bin" viewBox="0 0 24 28" aria-hidden="true"><path d="M5 8h14l-1.4 17a1.5 1.5 0 0 1-1.5 1.4H7.9A1.5 1.5 0 0 1 6.4 25z" fill="${bc}" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><rect x="3" y="3.5" width="18" height="5.5" rx="2" fill="${lc}" stroke="rgba(255,255,255,.4)" stroke-width=".9"/><path d="M9 13v9M15 13v9" stroke="#000" stroke-opacity=".18" stroke-width="1.2" stroke-linecap="round"/></svg>`; }
 function binLine(){
-  if(!binCfg.bins.length) return "";
-  const ks=localKS(new Date()), today=ks.key, hour=ks.slot/2, list=binDates(today,28).filter(x=>x.key>today||(x.key===today&&hour<12));
+  if(!binCfg.bins.length&&!binCfg.uprn) return "";
+  const ks=localKS(new Date()), today=ks.key, hour=ks.slot/2, list=(autoDates()||binDates(today,28)).filter(x=>x.key>today||(x.key===today&&hour<12));
   if(!list.length) return "";
   const key=list[0].key, items=list.filter(x=>x.key===key).map(x=>x.bin);
   const label=key===today?"Today":key===addDays(today,1)?"Tomorrow":dName(key,{weekday:"short",day:"numeric",month:"short"});
@@ -1092,10 +1118,25 @@ function binRowsRender(){
     <label>Day<select data-f="dow">${opt(days,String(b.dow!=null?b.dow:5))}</select></label><label>How often<select data-f="every">${opt({1:"Every week",2:"Every 2 weeks"},String(b.every||1))}</select></label>
     <label>A collection date<input data-f="ref" type="date" value="${b.ref||""}"></label></div>`; }
   $("binRows").innerHTML=h; $("fMoves").value=binCfg.moves||""; $("fBins").open=false;
+  $("binAuto").hidden=!BINS_API; $("fAddr").hidden=true; $("binAutoMsg").textContent=binCfg.uprn?("Using: "+(binCfg.addr||"your saved address")+"."):"";
 }
+async function findAddresses(){
+  const msg=$("binAutoMsg"), pc=$("fPost").value.trim()||(loc&&loc.pc)||"";
+  if(!PC_RE.test(pc)){ msg.textContent="Enter your postcode above first."; return; }
+  msg.textContent="Looking up addresses…";
+  try{
+    const r=await fetch(BINS_API+"/addresses?postcode="+encodeURIComponent(pc)), j=await r.json();
+    if(!r.ok) throw new Error(j.error||"HTTP "+r.status);
+    if(!j.addresses.length){ msg.textContent="No addresses found for that postcode. This only works for North Tyneside postcodes. You can enter your schedule by hand instead."; return; }
+    $("fAddr").innerHTML='<option value="">Choose your address</option>'+j.addresses.map(a=>`<option value="${a.uprn}">${a.address.replace(/</g,"&lt;")}</option>`).join("")+'<option value="__none">Use my own schedule instead</option>';
+    $("fAddr").hidden=false; msg.textContent="Pick your address, then save.";
+  }catch(e){ msg.textContent="Couldn't look up addresses ("+e.message+"). You can enter your schedule by hand instead."; }
+}
+$("bFind").onclick=findAddresses;
 function binRowsRead(){
   const bins=[...document.querySelectorAll("#binRows .brow")].map(r=>{ const g=f=>r.querySelector(`[data-f=${f}]`).value; return {n:g("n").trim(),c:g("c"),lid:g("lid"),dow:+g("dow"),every:+g("every"),ref:g("ref")}; }).filter(b=>b.n&&b.ref);
-  saveBins({bins,moves:$("fMoves").value.trim()}); renderNow();
+  const ad=$("fAddr"), picked=!ad.hidden&&ad.selectedIndex>0, uprn=picked?(ad.value==="__none"?"":ad.value):(binCfg.uprn||"");
+  saveBins({bins,moves:$("fMoves").value.trim(),uprn:uprn||"",addr:picked&&uprn?ad.options[ad.selectedIndex].text:(uprn?binCfg.addr||"":"")}); renderNow(); if(uprn) fetchBinCache();
 }
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
@@ -1133,6 +1174,7 @@ document.addEventListener("visibilitychange",()=>{ if(document.hidden) return;
   if(cfg&&(!lastOk||Date.now()-lastOk>10*60*1000)) refresh();
   if(!wx||Date.now()-wx.fetchedAt>10*60*1000) refreshWx(); });
 setInterval(refreshWx,15*60*1000);
+fetchBinCache(); setInterval(fetchBinCache,6*3600*1000);
 $("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
 let lastTouch=Date.now();
 ["pointerdown","keydown"].forEach(e=>document.addEventListener(e,()=>{ lastTouch=Date.now(); }));
