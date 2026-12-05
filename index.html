@@ -151,7 +151,7 @@ main[hidden]{display:none}
 .alert.red{background:rgba(220,60,60,.3);border-color:rgba(230,80,80,.8)}
 .periods{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:.4rem 0}
 .per h3{margin:0 0 .4rem;font-size:1rem;font-weight:700}
-.pr2{display:grid;grid-template-columns:5.2rem 1fr auto;gap:.5rem;font-size:.95rem;line-height:1.5}.pr2 span{color:var(--muted)}.pr2 b{font-weight:600;text-align:right}
+.pr2{display:grid;grid-template-columns:5.2rem 1fr auto;gap:.5rem;font-size:.95rem;line-height:1.5}.pr2 span{color:var(--muted)}.pr2 b{font-weight:600;text-align:right;white-space:nowrap}
 .pj{margin-top:.4rem;font-size:.9rem;color:var(--muted);line-height:1.3}.pj b{color:var(--ink);font-weight:700}
 .rnow{display:flex;gap:.6rem;align-items:center;margin-bottom:.7rem;font-size:1.05rem}.rnow .p{color:var(--muted);margin-left:auto}
 .wline{margin-top:.8rem;font-size:1.05rem;line-height:1.35}
@@ -171,6 +171,7 @@ main[hidden]{display:none}
   .meta .date{display:none}
   #viewToday{display:flex;flex-direction:column}
   #viewToday[hidden],#viewEnergy[hidden]{display:none}
+  .periods{grid-template-columns:1fr;gap:1.1rem}
   .hourly .chart{height:270px}
   .bigclock{font-size:5.6rem}
   .tiles{flex:none}
