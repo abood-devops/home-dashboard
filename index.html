@@ -1159,9 +1159,22 @@ function ukDays(y){
   const x=dow(Date.UTC(y,11,25)); if(x===6){ add(Date.UTC(y,11,27),"Christmas bank holiday"); add(Date.UTC(y,11,28),"Boxing Day bank holiday"); } else if(x===0){ add(Date.UTC(y,11,26),"Boxing Day bank holiday"); add(Date.UTC(y,11,27),"Christmas bank holiday"); } else if(x===5){ add(Date.UTC(y,11,28),"Boxing Day bank holiday"); }
   return out;
 }
+const _islC={};
+function islamicDays(y){
+  if(_islC[y]) return _islC[y];
+  const out=[], fm=new Intl.DateTimeFormat("en-u-ca-islamic-umalqura",{timeZone:"UTC",day:"numeric",month:"numeric"}), D=864e5;
+  for(let t=Date.UTC(y,0,1); t<=Date.UTC(y,11,31); t+=D){
+    const p=fm.formatToParts(new Date(t+12*36e5)), m=+p.find(x=>x.type==="month").value, d=+p.find(x=>x.type==="day").value;
+    if(m===9&&d===1) out.push({t,name:"Ramadan begins (expected)"});
+    if(m===10&&d===1) out.push({t,name:"Eid al-Fitr (expected)"});
+    if(m===12&&d===10) out.push({t,name:"Eid al-Adha (expected)"});
+    if(m===1&&d===1) out.push({t,name:"Islamic New Year (expected)"});
+  }
+  return (_islC[y]=out);
+}
 function holidayLine(){
   const k=localKS(new Date()).key, [y,m,d]=k.split("-").map(Number), today=Date.UTC(y,m-1,d);
-  const all=[...ukDays(y),...ukDays(y+1)].filter(h=>h.t>=today).sort((a,b)=>a.t-b.t);
+  const all=[...ukDays(y),...ukDays(y+1),...islamicDays(y),...islamicDays(y+1)].filter(h=>h.t>=today).sort((a,b)=>a.t-b.t);
   for(const h of all){ const n=Math.round((h.t-today)/864e5); if(n>(h.minor?7:21)) continue;
     return `${h.name} · ${n===0?"today":n===1?"tomorrow":"in "+n+" days"}`; }
   return "";
