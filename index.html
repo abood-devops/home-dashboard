@@ -22,7 +22,9 @@ body{min-height:100vh;background:var(--bg);font-variant-numeric:tabular-nums;ove
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid #8FB4FF;outline-offset:2px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sr{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
+table.sr{display:block}
 .app{height:100vh;height:100dvh;display:flex;flex-direction:column;transition:filter .6s}
 .app.dim{filter:brightness(.62)}
 
