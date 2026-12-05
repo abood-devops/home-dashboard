@@ -135,6 +135,7 @@ main[hidden]{display:none}
 .bigclock .ap{font-size:.3em;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:.2em}
 .bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
 .sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
+.hol{margin-top:.3rem;font-size:1rem;font-weight:600;color:var(--ink)}
 .glance{display:grid;gap:.75rem;border-top:1px solid var(--line);padding-top:1rem}
 .glance .l{display:flex;align-items:center;gap:.6rem;font-size:1rem;line-height:1.3;flex-wrap:wrap}
 .glance .m{color:var(--muted);font-size:.95rem}
@@ -206,7 +207,7 @@ main[hidden]{display:none}
 .meta{padding:.1rem .5rem .1rem 1.1rem}
 .card.now{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:.2rem .4rem 0;isolation:isolate}
 .card.now::before{content:"";position:absolute;z-index:-1;left:-2rem;top:-2.5rem;width:26rem;height:19rem;background:radial-gradient(closest-side,rgba(6,9,22,.55),transparent);pointer-events:none}
-.card.now .bigclock,.card.now .bigdate,.card.now .sun{text-shadow:0 2px 18px rgba(5,8,20,.55)}
+.card.now .bigclock,.card.now .bigdate,.card.now .sun,.card.now .hol{text-shadow:0 2px 18px rgba(5,8,20,.55)}
 .pane{background:rgba(13,18,34,.5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:.9rem 1rem}
 .glance.pane{border-top:1px solid rgba(255,255,255,.07);padding:.9rem 1rem}
 .outside{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
@@ -1143,6 +1144,28 @@ function analog(n){
   let ticks=""; for(let i=0;i<12;i++){ const a=i*30*Math.PI/180, r1=i%3?19:17.5; ticks+=`<line x1="${(24+Math.sin(a)*r1).toFixed(1)}" y1="${(24-Math.cos(a)*r1).toFixed(1)}" x2="${(24+Math.sin(a)*21).toFixed(1)}" y2="${(24-Math.cos(a)*21).toFixed(1)}" stroke="currentColor" stroke-opacity="${i%3?.35:.7}" stroke-width="${i%3?1:1.6}" stroke-linecap="round"/>`; }
   return `<svg class="aclock" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.5" fill="rgba(13,18,34,.3)" stroke="currentColor" stroke-opacity=".3" stroke-width="1.2"/>${ticks}<g stroke-linecap="round"><g transform="rotate(${(hh*30).toFixed(1)} 24 24)"><line x1="24" y1="24" x2="24" y2="14" stroke="#FFFFFF" stroke-width="3.4"/></g><g transform="rotate(${(mm*6+ss/10).toFixed(1)} 24 24)"><line x1="24" y1="26" x2="24" y2="5.5" stroke="#F2B84B" stroke-width="1.7"/></g></g><circle cx="24" cy="24" r="2.2" fill="#F2B84B"/></svg>`;
 }
+/* ---------- UK bank holidays and notable days (worked out locally, England and Wales rules) ---------- */
+function easterDate(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return Date.UTC(y,mo-1,da); }
+function ukDays(y){
+  const D=864e5, E=easterDate(y), out=[], add=(t,name,minor)=>out.push({t,name,minor:!!minor}), dow=t=>new Date(t).getUTCDay();
+  const nth=(mo,wd,n)=>{ let t=Date.UTC(y,mo,1); while(dow(t)!==wd) t+=D; return t+(n-1)*7*D; };
+  const last=(mo,wd)=>{ let t=Date.UTC(y,mo+1,0); while(dow(t)!==wd) t-=D; return t; };
+  const jan1=Date.UTC(y,0,1); add(jan1,"New Year's Day"); if(dow(jan1)===6) add(jan1+2*D,"New Year bank holiday"); if(dow(jan1)===0) add(jan1+D,"New Year bank holiday");
+  add(Date.UTC(y,1,14),"Valentine's Day",true); add(E-21*D,"Mother's Day",true);
+  add(E-2*D,"Good Friday"); add(E,"Easter Sunday"); add(E+D,"Easter Monday");
+  add(nth(4,1,1),"Early May bank holiday"); add(last(4,1),"Spring bank holiday"); add(last(7,1),"Summer bank holiday");
+  add(Date.UTC(y,9,31),"Halloween",true); add(Date.UTC(y,10,5),"Bonfire Night",true);
+  add(Date.UTC(y,11,24),"Christmas Eve"); add(Date.UTC(y,11,25),"Christmas Day"); add(Date.UTC(y,11,26),"Boxing Day"); add(Date.UTC(y,11,31),"New Year's Eve");
+  const x=dow(Date.UTC(y,11,25)); if(x===6){ add(Date.UTC(y,11,27),"Christmas bank holiday"); add(Date.UTC(y,11,28),"Boxing Day bank holiday"); } else if(x===0){ add(Date.UTC(y,11,26),"Boxing Day bank holiday"); add(Date.UTC(y,11,27),"Christmas bank holiday"); } else if(x===5){ add(Date.UTC(y,11,28),"Boxing Day bank holiday"); }
+  return out;
+}
+function holidayLine(){
+  const k=localKS(new Date()).key, [y,m,d]=k.split("-").map(Number), today=Date.UTC(y,m-1,d);
+  const all=[...ukDays(y),...ukDays(y+1)].filter(h=>h.t>=today).sort((a,b)=>a.t-b.t);
+  for(const h of all){ const n=Math.round((h.t-today)/864e5); if(n>(h.minor?7:21)) continue;
+    return `${h.name} · ${n===0?"today":n===1?"tomorrow":"in "+n+" days"}`; }
+  return "";
+}
 function renderNow(){
   const el=$("nowCard"); if(!el) return;
   const n=new Date(), date=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
@@ -1163,7 +1186,7 @@ function renderNow(){
   const rn=rateNow(), h=view&&view.hero; let g="";
   { const bl=binLine(); if(bl) g+=bl; }
   const cp=clockParts(n);
-  el.innerHTML=`<div class="nowtop"><div class="nt1">${clockFace(cp,n)}<div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
+  el.innerHTML=`<div class="nowtop"><div class="nt1">${clockFace(cp,n)}<div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}${holidayLine()?`<div class="hol">${holidayLine()}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
