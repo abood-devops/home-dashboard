@@ -129,7 +129,9 @@ main[hidden]{display:none}
 .verdict{grid-area:verdict}.hourly{grid-area:hourly}
 .bigclock{font-size:clamp(4rem,15vmin,10.5rem);font-weight:700;letter-spacing:-.02em;line-height:.9;white-space:nowrap}
 .nt1{position:relative}
-.nt1 .aclock{position:absolute;top:.7rem;right:16%;width:clamp(90px,15.5vmin,170px);height:auto;color:var(--ink,#fff);opacity:.9}
+.bigclock.face{cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+.bigclock.face:focus-visible{outline:2px solid rgba(255,255,255,.6);outline-offset:6px;border-radius:12px}
+.face .aclock{display:block;width:.82em;height:.82em;margin:.04em 0;color:#fff;opacity:.92}
 .bigclock .ap{font-size:.3em;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:.2em}
 .bigdate{font-size:1.6rem;font-weight:600;margin-top:.7rem;letter-spacing:-.01em}
 .sun{color:var(--muted);margin-top:.35rem;font-size:1rem}
@@ -1127,6 +1129,15 @@ function insideCol(){
   const sub=t.online===false?"":("Set to "+Math.round(t.target*2)/2+"°")+(low?" · battery "+bat+"%":"");
   return `<div class="o"><span class="k">Inside</span><b>${t.current.toFixed(1)}<small>°C</small></b><span class="s heat${st==="Heating on"?" on":""}">${st}</span><span class="s">${sub}</span></div>`;
 }
+let clockAnalog=false; try{ clockAnalog=localStorage.getItem("clockAnalog")==="1"; }catch(e){}
+function clockFace(cp,n){
+  return clockAnalog
+    ? `<div class="bigclock face" role="button" tabindex="0" aria-label="Analog clock, ${cp.t} ${cp.ap}. Tap to show the time as digits.">${analog(n)}</div>`
+    : `<div class="bigclock face" role="button" tabindex="0" aria-label="${cp.t} ${cp.ap}. Tap to show an analog clock.">${cp.t}<span class="ap">${cp.ap}</span></div>`;
+}
+function toggleClock(){ clockAnalog=!clockAnalog; try{ localStorage.setItem("clockAnalog",clockAnalog?"1":"0"); }catch(e){} renderNow(); }
+document.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest("#nowCard .bigclock.face")) toggleClock(); });
+document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.closest&&e.target.closest("#nowCard .bigclock.face")){ e.preventDefault(); toggleClock(); } });
 function analog(n){
   const mm=n.getMinutes(), hh=(n.getHours()%12)+mm/60, ss=n.getSeconds();
   let ticks=""; for(let i=0;i<12;i++){ const a=i*30*Math.PI/180, r1=i%3?19:17.5; ticks+=`<line x1="${(24+Math.sin(a)*r1).toFixed(1)}" y1="${(24-Math.cos(a)*r1).toFixed(1)}" x2="${(24+Math.sin(a)*21).toFixed(1)}" y2="${(24-Math.cos(a)*21).toFixed(1)}" stroke="currentColor" stroke-opacity="${i%3?.35:.7}" stroke-width="${i%3?1:1.6}" stroke-linecap="round"/>`; }
@@ -1152,7 +1163,7 @@ function renderNow(){
   const rn=rateNow(), h=view&&view.hero; let g="";
   { const bl=binLine(); if(bl) g+=bl; }
   const cp=clockParts(n);
-  el.innerHTML=`<div class="nowtop"><div class="nt1"><div class="bigclock">${cp.t}<span class="ap">${cp.ap}</span></div><div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
+  el.innerHTML=`<div class="nowtop"><div class="nt1">${clockFace(cp,n)}<div class="bigdate">${date}</div>${sun?`<div class="sun">${sun}</div>`:""}</div>${outside}${prayerPane()}</div>${g?`<div class="glance pane">${g}</div>`:""}`;
 }
 
 /* hourly chart: feels-like line, actual dashed, rain-chance bars */
