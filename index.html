@@ -1527,6 +1527,17 @@ document.body.classList.toggle("lite",!FX); updateScene(true);
 setView(HASH.includes("energy") ? "energy" : "today");
 refreshWx();
 refresh();
+/* ---------- self-update: reload when a newer version of this page has been published ---------- */
+(function(){
+  if(location.protocol==="file:") return;
+  let base=null;
+  const sig=t=>{ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return h+":"+t.length; };
+  async function check(){
+    try{ const r=await fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}); if(!r.ok) return; const g=sig(await r.text());
+      if(base===null) base=g; else if(g!==base) location.reload(); }catch(e){}
+  }
+  check(); setInterval(check,20*60*1000);
+})();
 </script>
 </body>
 </html>
