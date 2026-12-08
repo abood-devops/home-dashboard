@@ -148,6 +148,12 @@ main[hidden]{display:none}
 .art{flex:1;min-height:0;position:relative}
 .art svg{position:absolute;inset:0;width:100%;height:100%}
 .tile .s{color:var(--muted);font-size:1rem;line-height:1.3}
+.tile .when{font-size:clamp(1.5rem,4.2vmin,2.6rem);font-weight:800;color:#8FB0FF;letter-spacing:-.01em;line-height:1.05}
+.tile .sch{display:grid;gap:.1rem;margin-top:.2rem;padding:.5rem .7rem;border-radius:12px;background:rgba(255,255,255,.07);border-left:4px solid #5C6A99;font-size:.95rem;line-height:1.25}
+.tile .sch b{font-weight:700}.tile .sch span{color:var(--muted)}
+.tile .sch.Yes{border-left-color:#5B8CFF;background:rgba(91,140,255,.16)}.tile .sch.Yes span{color:var(--ink)}
+.tile .sch.Maybe{border-left-color:#F2B25C}
+.tile:first-child .art svg{inset:auto;left:18%;top:6%;width:64%;height:88%}
 .alert{display:flex;gap:.7rem;align-items:flex-start;margin:0 0 .8rem;padding:.65rem .9rem;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);font-size:1.05rem;line-height:1.35}
 .alert b{display:block}.alert span.t{color:var(--muted);font-size:.95rem}
 .alert svg{flex:none;width:22px;height:22px;margin-top:1px}
@@ -226,11 +232,11 @@ main[hidden]{display:none}
 .adjrow{display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;margin:.4rem 0}
 .adjrow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
 .adjrow input{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .4rem;font:inherit;min-height:44px;text-align:center}
-.outside.o3{grid-template-columns:1fr 1fr 1fr;gap:.8rem}
+.outside.o3{grid-template-columns:1fr 1fr;gap:1rem}
 .outside .heat{color:var(--muted)}.outside .heat.on{color:#F2B25C;font-weight:700}
 .outside .o{display:grid;gap:.15rem;align-content:start}
 .outside .k{color:var(--muted);font-size:.9rem}
-.outside b{font-size:clamp(2rem,6vmin,3.6rem);font-weight:700;letter-spacing:-.01em;line-height:1}
+.outside b{font-size:clamp(2.6rem,8.5vmin,5rem);font-weight:700;letter-spacing:-.01em;line-height:1}
 .outside small{font-size:.4em;font-weight:600;color:var(--muted);margin-left:.15em;letter-spacing:0}
 .spark{width:100%;height:1.7rem;margin-top:.3rem}
 .nowtop{display:grid;gap:1.1rem}
@@ -867,12 +873,32 @@ function wxD(){
   const gust=Math.max(...idx.map(i=>h.wind_gusts_10m[i]||0)), gustI=idx.find(i=>(h.wind_gusts_10m[i]||0)===gust);
   return { h, idx, P, MM, hh, endOf, wet, wins, peak, maxP, peakP, fmin, fmax, gust, gustI, uv, uvI, n:idx.length };
 }
+const SCHOOL={out:"08:40",back:"15:30"};
+function schoolCheck(){
+  if(!wx) return null;
+  const h=wx.hourly, ks=localKS(new Date()), nowM=(+new Date().toLocaleString("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false}))*60+(+new Date().toLocaleString("en-GB",{timeZone:TZ,minute:"2-digit"}));
+  const toM=x=>+x.slice(0,2)*60+ +x.slice(3), a=toM(SCHOOL.out), b=toM(SCHOOL.back);
+  const dt=new Date(ks.key+"T12:00:00Z"); let dayKey=ks.key, today=true;
+  const wd=dt.getUTCDay();
+  if(wd===0||wd===6||nowM>=b){ today=false; do{ dt.setUTCDate(dt.getUTCDate()+1); }while(dt.getUTCDay()===0||dt.getUTCDay()===6); dayKey=dt.toISOString().slice(0,10); }
+  const hrs=[]; h.time.forEach((t,i)=>{ if(t.slice(0,10)!==dayKey) return; const hr=+t.slice(11,13); if(hr*60+60>a&&hr*60<b) hrs.push(i); });
+  if(!hrs.length) return null;
+  const wet=i=>((h.precipitation_probability[i]||0)>=40&&(h.precipitation[i]||0)>=.1)||(h.precipitation[i]||0)>=.3;
+  const maybe=i=>(h.precipitation_probability[i]||0)>=30;
+  const w=hrs.filter(wet), m=hrs.filter(maybe), tm=x=>t12(x.slice(0,5));
+  const lab=arr=>`${t12(h.time[arr[0]].slice(11,16))}–${t12(pad2((+h.time[arr[arr.length-1]].slice(11,13)+1)%24)+":00")}`;
+  const when=today?"today":(dt.toLocaleDateString("en-GB",{timeZone:"UTC",weekday:"long"}));
+  const head=`School run ${tm(SCHOOL.out)}–${tm(SCHOOL.back)}${today?"":", "+when}`;
+  if(w.length) return {st:"Yes",head,txt:`Rain ${lab(w)}. Take umbrellas.`};
+  if(m.length) return {st:"Maybe",head,txt:`Chance of showers ${lab(m)}. Pack one.`};
+  return {st:"No",head,txt:"Dry. No umbrellas needed."};
+}
 function umbrella(d){
   const lab=w=>`${d.hh(w.a)}–${d.endOf(w.b)}`;
   if(d.wins.length){
     const mm=d.MM(d.peak), word=mm<.5?"Light rain":mm<4?"Rain":"Heavy rain", now=d.wins[0].a===d.idx[0];
-    const sub = now ? `Raining now, easing by ${d.endOf(d.wins[0].b)}` : `${word} ${d.wins.slice(0,2).map(lab).join(" and ")}`;
-    return {state:"Yes",cap:"Take one",sub};
+    const sub = now ? `Raining now`: `${word} expected`;
+    return {state:"Yes",cap:"Take one",sub,when:now?`Until ${d.endOf(d.wins[0].b)}`:d.wins.slice(0,2).map(lab).join(" · ")};
   }
   if(d.maxP>=30) return {state:"Maybe",cap:"Pack one",sub:`${d.maxP}% chance around ${d.hh(d.peakP)}. Keep one handy.`};
   return {state:"No",cap:"Not needed",sub:`Dry for the next ${d.n} hours`};
@@ -892,10 +918,11 @@ function wear(d,umb){
 /* icon art: a simple figure dressed for the weather, and an umbrella that shows whether to take one */
 function wearArt(kind){
   const P={winter:["#4B5B86","#27304F"],warm:["#D2AB80","#9A7450"],jacket:["#8D9D7B","#596A4E"],light:["#AEBCCE","#7B8BA2"],none:["#F6F7FB","#C5CDE0"],rain:["#E6B650","#B3841F"]}[kind];
-  const [c1,c2]=P, cream="#EFE9DD", shade='#000', hem={winter:128,warm:140,jacket:112,light:106,rain:132}[kind];
+  const [c1,c2]=P, cream="#EFE9DD", shade='#000', hem={winter:110,warm:110,jacket:112,light:106,rain:132}[kind];
   const body=h=>`M50 28Q60 35 70 28L82 33Q92 37 95 50L101 108Q101 114 96 114L92 114Q87 114 87 109L80 64L82 ${h-4}Q82 ${h} 78 ${h}L42 ${h}Q38 ${h} 38 ${h-4}L40 64L33 109Q33 114 28 114L24 114Q19 114 19 108L25 50Q28 37 38 33Z`;
+  const puf=h=>`M46 28Q60 34 74 28L88 34Q97 38 99 52L102 92Q102 99 96 99L90 99Q85 99 85 94L84 66L85 ${h-3}Q85 ${h} 81 ${h}L39 ${h}Q35 ${h} 35 ${h-3}L36 66L35 94Q35 99 30 99L24 99Q18 99 18 92L21 52Q23 38 32 34Z`;
   const tee="M50 28Q60 37 70 28L90 38L104 62L90 70L82 62L82 112Q82 116 78 116L42 116Q38 116 38 112L38 62L30 70L16 62L30 38Z";
-  const d=kind==="none"?tee:body(hem), ln=`stroke="${shade}" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"`, hl=`stroke="#fff" stroke-opacity=".28" stroke-width="1.4" fill="none" stroke-linecap="round"`;
+  const isP=kind==="winter"||kind==="warm", d=kind==="none"?tee:isP?puf(hem):body(hem), ln=`stroke="${shade}" stroke-opacity=".22" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"`, hl=`stroke="#fff" stroke-opacity=".28" stroke-width="1.4" fill="none" stroke-linecap="round"`;
   let s=`<defs><linearGradient id="gf${kind}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
     <linearGradient id="gs${kind}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
     <clipPath id="gc${kind}"><path d="${d}"/></clipPath><filter id="gb${kind}" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
@@ -904,14 +931,13 @@ function wearArt(kind){
     s+=`<path d="M38 40Q34 9 60 8Q86 9 82 40Q60 52 38 40Z" fill="${c2}"/><path d="M44 38Q42 17 60 16Q78 17 76 38Q60 46 44 38Z" fill="#000" opacity=".28"/>`;
   }
   s+=`<path d="${d}" fill="url(#gf${kind})"/><g clip-path="url(#gc${kind})"><rect width="120" height="160" fill="url(#gs${kind})"/>`;
-  if(kind==="winter"){ [58,78,98,118].forEach(y=>s+=`<path d="M20 ${y}Q60 ${y+7} 100 ${y}" ${ln}/>`); s+=`<path d="M60 34V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/>`; }
-  if(kind==="warm"){ s+=`<path d="M60 56V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/><circle cx="57" cy="84" r="2.3" fill="#000" opacity=".4"/><circle cx="57" cy="102" r="2.3" fill="#000" opacity=".4"/><circle cx="57" cy="120" r="2.3" fill="#000" opacity=".4"/><path d="M44 ${hem-22}h12M64 ${hem-22}h12" ${ln}/>`; }
+  if(isP){ for(let y=44;y<hem-4;y+=15) s+=`<path d="M20 ${y}Q60 ${y+6} 100 ${y}" ${ln}/><path d="M20 ${y+1.5}Q60 ${y+7.5} 100 ${y+1.5}" ${hl} stroke-opacity=".16"/>`; s+=`<path d="M60 34V${hem}" stroke="#000" stroke-opacity=".3" stroke-width="2"/><path d="M36 66L40 ${hem-12}M84 66L80 ${hem-12}" ${ln}/><rect x="14" y="90" width="92" height="12" fill="#000" opacity=".28"/><rect x="30" y="${hem-6}" width="60" height="7" fill="#000" opacity=".22"/>`; }
   if(kind==="jacket"){ s+=`<path d="M60 36V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/><path d="M44 ${hem-18}h10M66 ${hem-18}h10" ${ln}/><path d="M38 ${hem-4}H82" stroke="#000" stroke-opacity=".18" stroke-width="5"/>`; }
   if(kind==="light"){ s+=`<path d="M60 40V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/><rect x="64" y="70" width="11" height="12" rx="2" ${ln}/><circle cx="57" cy="52" r="1.8" fill="#000" opacity=".35"/><circle cx="57" cy="72" r="1.8" fill="#000" opacity=".35"/><circle cx="57" cy="92" r="1.8" fill="#000" opacity=".35"/>`; }
   if(kind==="rain"){ s+=`<path d="M60 34V${hem}" ${ln}/><path d="M25 50L40 64M95 50L80 64" ${ln}/><path d="M44 ${hem-26}h10M66 ${hem-26}h10" ${ln}/><path d="M38 ${hem-3}H82" stroke="#000" stroke-opacity=".18" stroke-width="5"/>`; }
   s+=`</g>`;
-  if(kind==="winter") s+=`<path d="M50 28Q60 35 70 28" stroke="${cream}" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  if(kind==="warm") s+=`<path d="M50 28L60 56L70 28L66 27L60 40L54 27Z" fill="#000" opacity=".2"/><path d="M50 28L60 56M70 28L60 56" ${hl}/>`;
+  if(isP) s+=`<path d="M44 30Q44 20 60 19Q76 20 76 30Q60 40 44 30Z" fill="${c2}"/><path d="M47 29Q60 36 73 29" stroke="#000" stroke-opacity=".3" stroke-width="2.2" fill="none"/><path d="M50 27Q60 33 70 27" stroke="${cream}" stroke-width="2" fill="none" opacity=".5" stroke-linecap="round"/><path d="M60 38V${hem}" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>`;
+  if(false) s+=`<path d="M50 28L60 56L70 28L66 27L60 40L54 27Z" fill="#000" opacity=".2"/><path d="M50 28L60 56M70 28L60 56" ${hl}/>`;
   if(kind==="jacket"||kind==="light") s+=`<path d="M50 28L56 39L60 33L64 39L70 28Z" fill="#000" opacity=".16"/>`;
   if(kind==="none") s+=`<path d="M50 28Q60 40 70 28" ${ln}/><path d="M30 70L16 62M90 70L104 62" ${ln}/>`;
   s+=`<path d="${d}" ${hl} stroke-opacity=".18"/>`;
@@ -958,7 +984,7 @@ function alertHtml(d){
 function renderVerdict(){
   const el=$("verdictCard"), d=wxD();
   if(!d){ el.innerHTML=`<div class="head"><h2>Before you go</h2></div><div class="empty">${wxErr||"Loading the forecast…"}</div>`; return; }
-  const um=umbrella(d), w=wear(d,um), c=wx.current||{}, ks=localKS(new Date());
+  const um=umbrella(d), w=wear(d,um), sc=schoolCheck(), c=wx.current||{}, ks=localKS(new Date());
   const cur = c.temperature_2m!=null ? `${iconSvg(c.weather_code,isDay(d.h.time[d.idx[0]]))}${Math.round(c.temperature_2m)}° ${WX_TEXT(c.weather_code).toLowerCase()}, feels like ${Math.round(c.apparent_temperature)}°` : "";
   const windy = d.gust>=30 ? `Gusts up to ${Math.round(d.gust)} mph around ${d.hh(d.gustI)}${um.state==="Yes"?", so a hood beats a brolly":""}.` : "";
   const uvr=Math.round(d.uv), uvl=uvr>=11?"extreme":uvr>=8?"very high":uvr>=6?"high":"moderate";
@@ -969,7 +995,7 @@ function renderVerdict(){
     ${alertHtml(d)}
     <div class="tiles">
       <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
-      <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div><div class="s">${um.sub}</div></div>
+      <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div>${um.when?`<div class="when">${um.when}</div>`:""}<div class="s">${um.sub}</div>${sc?`<div class="sch ${sc.st}"><b>${sc.head}</b><span>${sc.txt}</span></div>`:""}</div>
     </div>
     ${(windy||uvLine||stale)?`<div class="wline">${uvLine} ${windy} <em>${stale}</em></div>`:""}`;
 }
@@ -1194,8 +1220,7 @@ function renderNow(){
       const h=wx.hourly, ts=dd.idx.map(i=>h.temperature_2m[i]), hs=h.relative_humidity_2m?dd.idx.map(i=>h.relative_humidity_2m[i]):[], hum=c.relative_humidity_2m;
       const ins=insideCol();
       outside=`<div class="pane outside${ins?" o3":""}" role="group" aria-label="Inside and outside now">
-        ${ins}<div class="o"><span class="k">${ins?"Outside":"Temperature"}</span><b>${c.temperature_2m.toFixed(1)}<small>°C</small></b>${ts.length>1?spark(ts,"#EEF1FA"):""}<span class="s">Feels like ${Math.round(c.apparent_temperature)}°</span></div>
-        ${hum!=null?`<div class="o"><span class="k">Humidity</span><b>${Math.round(hum)}<small>%</small></b>${hs.length>1?spark(hs,"#8FB0FF"):""}<span class="s">Wind ${Math.round(c.wind_speed_10m)} mph</span></div>`:""}
+        ${ins}<div class="o"><span class="k">${ins?"Outside":"Temperature"}</span><b>${c.temperature_2m.toFixed(1)}<small>°C</small></b>${ts.length>1?spark(ts,"#EEF1FA"):""}<span class="s">Feels like ${Math.round(c.apparent_temperature)}° · Wind ${Math.round(c.wind_speed_10m)} mph</span></div>
       </div>`;
     } }
   const rn=rateNow(), h=view&&view.hero; let g="";
