@@ -879,9 +879,10 @@ function schoolCheck(){
   const h=wx.hourly, ks=localKS(new Date()), nowM=(+new Date().toLocaleString("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false}))*60+(+new Date().toLocaleString("en-GB",{timeZone:TZ,minute:"2-digit"}));
   const toM=x=>+x.slice(0,2)*60+ +x.slice(3), a=toM(SCHOOL.out), b=toM(SCHOOL.back);
   const dt=new Date(ks.key+"T12:00:00Z"); let dayKey=ks.key, today=true;
-  const wd=dt.getUTCDay();
+  const wd=dt.getUTCDay(), weekend=wd===0||wd===6;
   if(wd===0||wd===6||nowM>=b){ today=false; do{ dt.setUTCDate(dt.getUTCDate()+1); }while(dt.getUTCDay()===0||dt.getUTCDay()===6); dayKey=dt.toISOString().slice(0,10); }
-  const hrs=[]; h.time.forEach((t,i)=>{ if(t.slice(0,10)!==dayKey) return; const hr=+t.slice(11,13); if(hr*60+60>a&&hr*60<b) hrs.push(i); });
+  const a0=today?Math.max(a,nowM):a;
+  const hrs=[]; h.time.forEach((t,i)=>{ if(t.slice(0,10)!==dayKey) return; const hr=+t.slice(11,13); if(hr*60+60>a0&&hr*60<b) hrs.push(i); });
   if(!hrs.length) return null;
   const wet=i=>((h.precipitation_probability[i]||0)>=40&&(h.precipitation[i]||0)>=.1)||(h.precipitation[i]||0)>=.3;
   const maybe=i=>(h.precipitation_probability[i]||0)>=30;
@@ -889,9 +890,10 @@ function schoolCheck(){
   const lab=arr=>`${t12(h.time[arr[0]].slice(11,16))}–${t12(pad2((+h.time[arr[arr.length-1]].slice(11,13)+1)%24)+":00")}`;
   const when=today?"today":(dt.toLocaleDateString("en-GB",{timeZone:"UTC",weekday:"long"}));
   const head=`School run ${tm(SCHOOL.out)}–${tm(SCHOOL.back)}${today?"":", "+when}`;
-  if(w.length) return {st:"Yes",head,txt:`Rain ${lab(w)}. Take umbrellas.`};
-  if(m.length) return {st:"Maybe",head,txt:`Chance of showers ${lab(m)}. Pack one.`};
-  return {st:"No",head,txt:"Dry. No umbrellas needed."};
+  const base={today,weekend,head};
+  if(w.length) return {...base,st:"Yes",lab:lab(w),txt:`Rain ${lab(w)}. Take umbrellas.`};
+  if(m.length) return {...base,st:"Maybe",lab:lab(m),txt:`Chance of showers ${lab(m)}. Pack one.`};
+  return {...base,st:"No",txt:"Dry. No umbrellas needed."};
 }
 function umbrella(d){
   const lab=w=>`${d.hh(w.a)}–${d.endOf(w.b)}`;
@@ -984,7 +986,12 @@ function alertHtml(d){
 function renderVerdict(){
   const el=$("verdictCard"), d=wxD();
   if(!d){ el.innerHTML=`<div class="head"><h2>Before you go</h2></div><div class="empty">${wxErr||"Loading the forecast…"}</div>`; return; }
-  const um=umbrella(d), w=wear(d,um), sc=schoolCheck(), c=wx.current||{}, ks=localKS(new Date());
+  const um0=umbrella(d), w=wear(d,um0), sc=schoolCheck(), c=wx.current||{}, ks=localKS(new Date()); let um=um0;
+  if(sc&&sc.today&&!sc.weekend){
+    const later=sc.st!=="Yes"&&d.wins.length?` Rain later, ${d.wins.slice(0,2).map(x=>d.hh(x.a)+"–"+d.endOf(x.b)).join(" · ")}.`:"";
+    um={state:sc.st,cap:{Yes:"Take one",Maybe:"Maybe",No:"Not needed"}[sc.st],when:sc.lab||"",sub:sc.head+(sc.st==="No"?": dry.":sc.st==="Maybe"?": chance of showers.":": rain.")+later};
+  }
+  const showSch=sc&&!sc.weekend&&!sc.today;
   const cur = c.temperature_2m!=null ? `${iconSvg(c.weather_code,isDay(d.h.time[d.idx[0]]))}${Math.round(c.temperature_2m)}° ${WX_TEXT(c.weather_code).toLowerCase()}, feels like ${Math.round(c.apparent_temperature)}°` : "";
   const windy = d.gust>=30 ? `Gusts up to ${Math.round(d.gust)} mph around ${d.hh(d.gustI)}${um.state==="Yes"?", so a hood beats a brolly":""}.` : "";
   const uvr=Math.round(d.uv), uvl=uvr>=11?"extreme":uvr>=8?"very high":uvr>=6?"high":"moderate";
@@ -995,7 +1002,7 @@ function renderVerdict(){
     ${alertHtml(d)}
     <div class="tiles">
       <div class="tile"><div class="k">Wear</div><div class="art" role="img" aria-label="${w.t}">${wearArt(w.kind)}</div><div class="v">${w.t}</div><div class="s">${w.s}</div></div>
-      <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div>${um.when?`<div class="when">${um.when}</div>`:""}<div class="s">${um.sub}</div>${sc?`<div class="sch ${sc.st}"><b>${sc.head}</b><span>${sc.txt}</span></div>`:""}</div>
+      <div class="tile ${um.state==="Yes"?"yes":""}"><div class="k">Umbrella</div><div class="art" role="img" aria-label="Umbrella: ${um.cap}">${umbrellaArt(um.state)}</div><div class="v">${um.cap}</div>${um.when?`<div class="when">${um.when}</div>`:""}<div class="s">${um.sub}</div>${showSch?`<div class="sch ${sc.st}"><b>${sc.head}</b><span>${sc.txt}</span></div>`:""}</div>
     </div>
     ${(windy||uvLine||stale)?`<div class="wline">${uvLine} ${windy} <em>${stale}</em></div>`:""}`;
 }
