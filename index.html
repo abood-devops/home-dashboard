@@ -26,7 +26,7 @@ button{cursor:pointer}
 html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 table.sr{display:block}
 .app{height:100vh;height:100dvh;display:flex;flex-direction:column;transition:filter .6s}
-.app.dim{filter:brightness(.62)}
+.app.dim{filter:brightness(.5)}
 
 /* header */
 header{display:flex;align-items:center;justify-content:space-between;gap:1rem;
@@ -290,6 +290,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .brow{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:.5rem;margin:.5rem 0 .9rem}
 .brow input,.brow select{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;font:inherit;min-height:44px}
 .brow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
+.app{transition:filter .6s,transform 2s ease-in-out}
 </style>
 </head>
 <body>
@@ -1526,11 +1527,15 @@ function tick(){
   $("clock").textContent=hhmm(n);
   $("dateNow").textContent=n.toLocaleDateString("en-GB",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
   const h=+new Intl.DateTimeFormat("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false}).format(n)%24;
-  $("app").classList.toggle("dim",h>=22||h<6);
+  $("app").classList.toggle("dim",h>=22||h<8);
   const mk=hhmm(n); if(mk!==lastMinute){ lastMinute=mk; renderNow(); updateScene(); }
 }
 let lastMinute="";
 setInterval(tick,15000);
+/* screen care: slow pixel shift every 3 minutes */
+const SHIFTS=[[0,0],[3,2],[-3,3],[2,-3],[-2,-2],[3,-1],[-3,0]]; let shiftN=0;
+function pixelShift(){ const a=$("app"); if(!a) return; const p=SHIFTS[shiftN++%SHIFTS.length]; a.style.transform=`translate(${p[0]}px,${p[1]}px)`; }
+setInterval(pixelShift,180000);
 ["dayChart","weekChart"].forEach(id=>bindTip($(id)));
 $("weekChart").addEventListener("click",e=>{ const t=e.target.closest("[data-i]"); if(!t) return; const d=view.week[+t.dataset.i]; if(!d) return;
   selKey=(view.latest&&d.key===view.latest.key)?null:d.key; compute(); renderHero(); renderGas(); draw(); });
