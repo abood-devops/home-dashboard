@@ -395,6 +395,10 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
         <label>Longitude<input id="fLon" inputmode="decimal" spellcheck="false" placeholder="e.g. -0.12"></label>
       </div>
     </details>
+    <details id="fHeat"><summary>Heating (optional)</summary>
+      <label>Heating PIN<input type="password" id="fHeatPin" inputmode="numeric" autocomplete="off" placeholder="The PIN you set as CTRL_KEY in Cloudflare"></label>
+      <p class="hint">Saved on this device only, so you don't have to type it again.</p>
+    </details>
     <details id="fPrayer"><summary>Prayer times (optional)</summary>
       <label style="display:flex;gap:.6rem;align-items:center;color:var(--ink)"><input type="checkbox" id="fPrOn" style="width:auto;margin:0"> Show prayer times on the Today screen</label>
       <div class="two">
@@ -1345,6 +1349,7 @@ function setView(v){
 
 /* ---------- Heating tab ---------- */
 let heat=null, heatDraft=null, heatMsg="", heatErr=false, heatLast=0;
+function heatPinSave(){ try{ localStorage.setItem(LS+"-pin",$("fHeatPin").value.trim()); }catch(e){} }
 function heatPin(){ try{ return localStorage.getItem(LS+"-pin")||""; }catch(e){ return ""; } }
 async function heatLoad(){
   if(!BINS_API||SAMPLE_WX){ if(SAMPLE_WX&&!heat){ heat={schedule:{on:true,wd:[{t:"06:30",c:21},{t:"08:30",c:17},{t:"15:30",c:20},{t:"22:00",c:16}],we:[{t:"07:30",c:21},{t:"22:30",c:16}],boost:null},wanted:20}; heatDraft=JSON.parse(JSON.stringify(heat.schedule)); } heatRender(); return; }
@@ -1384,20 +1389,21 @@ function heatRender(){
     <label class="on"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule (the thermostat's own programme is paused while this is on)</label>
     <div class="msg">${sc.on?`Schedule wants ${heat.wanted}° now. ${heatNext(sc)}`:"Schedule is off. The thermostat follows its own programme."}</div>
     <div class="sched"><div class="blk"><h3>Weekdays, Monday to Friday</h3>${heatRows("wd")}</div><div class="blk"><h3>Weekends, Saturday and Sunday</h3>${heatRows("we")}</div></div>
-    <div class="hrow"><button type="button" class="btn primary" id="hSave">Save schedule</button>
-      <span class="pin"><label for="hPin" class="lbl" style="margin:0">PIN</label><input id="hPin" type="password" inputmode="numeric" autocomplete="off" value="${heatPin()}"></span></div>
+    <div class="hrow"><button type="button" class="btn primary" id="hSave">Save schedule</button></div>
+    <div class="msg" id="hLast">${heat.last?(heat.last.error?`Last check ${hhmm(new Date(heat.last.at))} failed: ${heat.last.error}`:heat.last.skipped?`Last check ${hhmm(new Date(heat.last.at))}: ${heat.last.skipped}`:`Last check ${hhmm(new Date(heat.last.at))}: wanted ${heat.last.want}°, thermostat was ${heat.last.had}°${heat.last.sent&&heat.last.sent.length?", sent an update":", no change needed"}`):"The 5-minute timer hasn't run yet."}</div>
     <div class="msg ${heatErr?"err":""}" id="hMsg" aria-live="polite">${heatMsg}</div>`;
   heatWire(el, tgt);
 }
 function heatPaint(r){ const p=(r.value-r.min)/(r.max-r.min)*100; r.style.setProperty("--p",p+"%"); }
 function heatWire(el,tgt){
   let bs=Math.min(25,Math.max(10,Math.round(tgt)+1));
-  const bsv=el.querySelector("#bsV"), pin=()=>{ const v=el.querySelector("#hPin").value.trim(); try{ localStorage.setItem(LS+"-pin",v); }catch(e){} return v; };
+  const bsv=el.querySelector("#bsV"), pin=()=>heatPin();
   const say=(m,er)=>{ heatMsg=m; heatErr=!!er; const x=el.querySelector("#hMsg"); if(x){ x.textContent=m; x.className="msg"+(er?" err":""); } };
   async function post(body){
+    if(!heatPin()){ say("Add your heating PIN in settings (the sliders icon, top right) first.",true); return false; }
     say("Sending…");
     try{ const r=await fetch(BINS_API+"/heating",{method:"POST",headers:{"content-type":"application/json","x-key":pin()},body:JSON.stringify(body)}); const j=await r.json();
-      if(!r.ok){ say(j.error||"That didn't work.",true); return false; }
+      if(!r.ok){ say(r.status===401?"Wrong PIN. Check it in settings (the sliders icon, top right).":(j.error||"That didn't work."),true); return false; }
       heat=j; heatDirty=false; heatDraft=JSON.parse(JSON.stringify(j.schedule)); heatMsg="Done. The thermostat can take a minute or two to follow."; heatErr=false; heatRender(); setTimeout(fetchThermo,20000); return true; }
     catch(e){ say("Could not reach the heating service.",true); return false; }
   }
@@ -1615,7 +1621,7 @@ function binRowsRead(){
 }
 function openSheet(){
   $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  binRowsRender(); prayerRender(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  binRowsRender(); prayerRender(); $("fHeatPin").value=heatPin(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
@@ -1624,10 +1630,10 @@ $("form").onsubmit=async e=>{
   const key=$("fKey").value.trim()||(cfg&&cfg.key)||"", acct=$("fAcct").value.trim().toUpperCase();
   if(!key||!/^A-[0-9A-Z]+$/.test(acct)){ $("fErr").textContent="Enter your API key and an account number like A-1234ABCD."; return; }
   const sb=e.submitter; if(sb) sb.disabled=true; const ok=await setLoc(true); if(sb) sb.disabled=false; if(!ok) return;
-  binRowsRead(); prayerRead();
+  binRowsRead(); prayerRead(); heatPinSave();
   cfg={key,acct,mpan:$("fMpan").value.trim(),mprn:$("fMprn").value.trim(),demo:false}; saveCfg(cfg); data=null; closeSheet(); refresh();
 };
-$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; binRowsRead(); prayerRead(); cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
+$("bDemo").onclick=async()=>{ if(!(await setLoc(false))) return; binRowsRead(); prayerRead(); heatPinSave(); cfg={demo:true}; saveCfg(cfg); data=null; closeSheet(); refresh(); };
 $("bForget").onclick=()=>{ saveCfg(null); cfg=null; data=null; lastOk=null; setStatus("load","Not connected"); $("hero").innerHTML=""; $("gas").innerHTML=""; showNote(""); openSheet(); };
 
 /* ---------- clock, dimming, resize ---------- */

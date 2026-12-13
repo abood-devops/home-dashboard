@@ -212,11 +212,17 @@ async function heatTick(env, force) {
   if (t.target !== want || force) cmds.push({ code: "temp_set", value: want });
   if (boost == null && s.boost) { s.boost = null; await env.HEAT.put("sched", JSON.stringify(s)); }
   if (cmds.length) await tuyaSend(env, cmds);
-  return { want, sent: cmds.map(c => c.code) };
+  return { want, sent: cmds.map(c => c.code), had: t.target, mode: t.raw.mode };
+}
+async function heatTickLogged(env, force) {
+  let r;
+  try { r = await heatTick(env, force); } catch (e) { r = { error: String(e.message || e) }; }
+  try { if (env.HEAT) await env.HEAT.put("last", JSON.stringify({ at: new Date().toISOString(), ...r })); } catch (e) {}
+  return r;
 }
 async function heatingState(env) {
   const s = await loadSched(env), now = londonNow(), boost = s.boost && s.boost.until > Date.now() ? s.boost : null;
-  return { schedule: { ...s, boost }, wanted: s.on ? (boost ? boost.c : wantedTemp(s, now)) : null };
+  return { schedule: { ...s, boost }, wanted: s.on ? (boost ? boost.c : wantedTemp(s, now)) : null, last: await env.HEAT.get("last", "json") };
 }
 async function heatingAction(env, req) {
   if (!env.CTRL_KEY) return [{ error: "Control PIN (CTRL_KEY) is not set on the Worker" }, 403];
@@ -226,16 +232,16 @@ async function heatingAction(env, req) {
   if (b.action === "save") {
     const n = cleanSched({ ...b.schedule, boost: s.boost });
     await env.HEAT.put("sched", JSON.stringify(n));
-    if (n.on) await heatTick(env, true);
+    if (n.on) { const r = await heatTickLogged(env, true); if (r.error) throw new Error(r.error); }
     else if (s.on) await tuyaSend(env, [{ code: "mode", value: "auto" }]);
   } else if (b.action === "boost") {
     const c = Math.min(30, Math.max(5, Math.round(+b.c))), mins = Math.min(480, Math.max(10, Math.round(+b.mins || 60)));
     s.boost = { until: Date.now() + mins * 60000, c };
     await env.HEAT.put("sched", JSON.stringify(s));
-    if (s.on) await heatTick(env, true); else await tuyaSend(env, [{ code: "temp_set", value: c }]);
+    if (s.on) { const r = await heatTickLogged(env, true); if (r.error) throw new Error(r.error); } else await tuyaSend(env, [{ code: "temp_set", value: c }]);
   } else if (b.action === "cancelBoost") {
     s.boost = null; await env.HEAT.put("sched", JSON.stringify(s));
-    if (s.on) await heatTick(env, true);
+    if (s.on) await heatTickLogged(env, true);
   } else return [{ error: "Unknown action" }, 400];
   return [await heatingState(env), 200];
 }
@@ -271,5 +277,5 @@ export default {
       return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo", "/alerts", "/heating"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
   },
-  async scheduled(event, env, ctx) { ctx.waitUntil(heatTick(env).catch(() => {})); }
+  async scheduled(event, env, ctx) { ctx.waitUntil(heatTickLogged(env)); }
 };
