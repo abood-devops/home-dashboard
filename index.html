@@ -109,6 +109,7 @@ main{flex:1;min-height:0;display:grid;gap:clamp(10px,1.6vmin,20px);
 .panel label{display:grid;gap:.35rem;font-size:.9rem;color:var(--muted)}
 .panel input{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:.8rem .9rem;font-size:1.05rem;color:var(--ink);width:100%}
 .panel .two{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.panel .two[hidden]{display:none}
 .panel .err{color:#F5A3A3;font-size:.9rem;min-height:1.2em}
 .btns{display:flex;gap:.7rem;flex-wrap:wrap}
 .btn{border:0;border-radius:14px;padding:.9rem 1.3rem;font-weight:600;font-size:1.05rem;background:var(--line);color:var(--ink);min-height:48px}
@@ -384,7 +385,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
     <p>Your API key stays in this browser and is only sent to Octopus. Find it in your Octopus account under Developer API access.</p>
     <label>API key<input id="fKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk_live_…"></label>
     <label>Account number<input id="fAcct" type="text" autocomplete="off" spellcheck="false" placeholder="A-1234ABCD"></label>
-    <div class="two">
+    <div class="two" hidden>
       <label>Electricity MPAN (optional)<input id="fMpan" inputmode="numeric" spellcheck="false"></label>
       <label>Gas MPRN (optional)<input id="fMprn" inputmode="numeric" spellcheck="false"></label>
     </div>
@@ -1621,8 +1622,8 @@ function binRowsRead(){
   saveBins({bins,moves:mvRead(),uprn:uprn||"",addr:picked&&uprn?ad.options[ad.selectedIndex].text:(uprn?binCfg.addr||"":"")}); renderNow(); if(uprn) fetchBinCache();
 }
 function openSheet(){
-  $("fKey").value=""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
-  binRowsRender(); prayerRender(); $("fHeatPin").value=heatPin(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; $("fKey").focus();
+  $("fKey").value=(cfg&&cfg.key)||""; $("fAcct").value=cfg&&cfg.acct||""; $("fMpan").value=cfg&&cfg.mpan||DEFAULTS.mpan; $("fMprn").value=cfg&&cfg.mprn||DEFAULTS.mprn;
+  binRowsRender(); prayerRender(); $("fHeatPin").value=heatPin(); $("fFx").checked=FXpref; $("fPost").value=(loc&&loc.pc)||""; $("fLat").value=""; $("fLon").value=""; $("fCoords").open=false; $("fErr").textContent=""; $("bForget").hidden=!(cfg&&cfg.key); $("bClose").hidden=!cfg; $("sheet").hidden=false; if(!(cfg&&cfg.key)) $("fKey").focus();
 }
 function closeSheet(){ $("sheet").hidden=true; }
 $("gear").onclick=openSheet; $("bClose").onclick=closeSheet; $("retry").onclick=refresh;
