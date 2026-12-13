@@ -316,6 +316,16 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .heatc .pin input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;font:inherit;min-height:44px;width:9rem}
 .heatc .on{display:flex;align-items:center;gap:.6rem}
 .heatc .on input{width:1.3rem;height:1.3rem}
+
+.heatc input.tr{-webkit-appearance:none;appearance:none;flex:1;min-width:90px;height:44px;background:transparent;margin:0;touch-action:pan-y}
+.heatc input.tr::-webkit-slider-runnable-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#5B8CFF,#F2B25C 60%,#FF7A59)}
+.heatc input.tr::-moz-range-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#5B8CFF,#F2B25C 60%,#FF7A59)}
+.heatc input.tr::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.heatc input.tr::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.heatc .tv{min-width:3rem;text-align:right;font-size:1.25rem}
+.heatc .bsr{display:inline-flex;align-items:center;gap:.6rem;min-width:220px}
+.heatc .er .x{margin-left:0}
+.heatc .hrow>div:nth-child(3){display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem}.heatc .hrow>div:nth-child(3) .lbl{flex-basis:100%;margin:0}
 </style>
 </head>
 <body>
@@ -1355,7 +1365,7 @@ function heatNext(sc){
   const nx=list((dow+1)%7)[0]; return nx?`Next: ${nx.c}° at ${t12(nx.t)} tomorrow`:"";
 }
 function heatRows(key){
-  return (heatDraft[key]||[]).map((e,i)=>`<div class="er"><input type="time" value="${e.t}" data-k="${key}" data-i="${i}" data-f="t" aria-label="Time"><span class="step"><button type="button" data-k="${key}" data-i="${i}" data-d="-1" aria-label="Cooler">−</button><b>${e.c}°</b><button type="button" data-k="${key}" data-i="${i}" data-d="1" aria-label="Warmer">+</button></span><button type="button" class="x" data-k="${key}" data-i="${i}" data-del="1" aria-label="Remove">×</button></div>`).join("")+`<button type="button" class="btn" data-add="${key}">Add a time</button>`;
+  return (heatDraft[key]||[]).map((e,i)=>`<div class="er"><input type="time" value="${e.t}" data-k="${key}" data-i="${i}" data-f="t" aria-label="Time"><input type="range" class="tr" min="${Math.min(10,e.c)}" max="${Math.max(25,e.c)}" step="1" value="${e.c}" data-k="${key}" data-i="${i}" aria-label="Temperature"><b class="tv">${e.c}°</b><button type="button" class="x" data-k="${key}" data-i="${i}" data-del="1" aria-label="Remove">×</button></div>`).join("")+`<button type="button" class="btn" data-add="${key}">Add a time</button>`;
 }
 function heatRender(){
   const el=$("heatCard"); if(!el) return;
@@ -1368,7 +1378,7 @@ function heatRender(){
     <div class="hrow">
       <div><span class="lbl">Inside now</span><div class="big">${t&&t.current!=null?t.current.toFixed(1):"–"}<small>°C</small></div></div>
       <div><span class="lbl">Target</span><div class="big">${tgt}<small>°C</small></div></div>
-      <div><span class="lbl">Quick boost</span><span class="step"><button type="button" id="bsDn" aria-label="Cooler">−</button><b id="bsV">${Math.min(30,Math.round(tgt)+1)}°</b><button type="button" id="bsUp" aria-label="Warmer">+</button></span> <button type="button" class="btn primary" id="bsGo">Boost 1 hour</button></div>
+      <div><span class="lbl">Quick boost</span><span class="bsr"><input type="range" class="tr" id="bsS" min="10" max="25" step="1" value="${Math.min(25,Math.max(10,Math.round(tgt)+1))}" aria-label="Boost temperature"><b class="tv" id="bsV">${Math.min(25,Math.max(10,Math.round(tgt)+1))}°</b></span> <button type="button" class="btn primary" id="bsGo">Boost 1 hour</button></div>
       ${b?`<div><span class="lbl">Boost until ${hhmm(new Date(b.until))}</span><button type="button" class="btn" id="bsCancel">Cancel boost</button></div>`:""}
     </div>
     <label class="on"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule (the thermostat's own programme is paused while this is on)</label>
@@ -1379,8 +1389,9 @@ function heatRender(){
     <div class="msg ${heatErr?"err":""}" id="hMsg" aria-live="polite">${heatMsg}</div>`;
   heatWire(el, tgt);
 }
+function heatPaint(r){ const p=(r.value-r.min)/(r.max-r.min)*100; r.style.setProperty("--p",p+"%"); }
 function heatWire(el,tgt){
-  let bs=Math.min(30,Math.round(tgt)+1);
+  let bs=Math.min(25,Math.max(10,Math.round(tgt)+1));
   const bsv=el.querySelector("#bsV"), pin=()=>{ const v=el.querySelector("#hPin").value.trim(); try{ localStorage.setItem(LS+"-pin",v); }catch(e){} return v; };
   const say=(m,er)=>{ heatMsg=m; heatErr=!!er; const x=el.querySelector("#hMsg"); if(x){ x.textContent=m; x.className="msg"+(er?" err":""); } };
   async function post(body){
@@ -1390,14 +1401,13 @@ function heatWire(el,tgt){
       heat=j; heatDirty=false; heatDraft=JSON.parse(JSON.stringify(j.schedule)); heatMsg="Done. The thermostat can take a minute or two to follow."; heatErr=false; heatRender(); setTimeout(fetchThermo,20000); return true; }
     catch(e){ say("Could not reach the heating service.",true); return false; }
   }
-  el.querySelector("#bsUp").onclick=()=>{ bs=Math.min(30,bs+1); bsv.textContent=bs+"°"; };
-  el.querySelector("#bsDn").onclick=()=>{ bs=Math.max(5,bs-1); bsv.textContent=bs+"°"; };
+  const bss=el.querySelector("#bsS"); bss.oninput=()=>{ bs=+bss.value; bsv.textContent=bs+"°"; heatPaint(bss); }; heatPaint(bss);
   el.querySelector("#bsGo").onclick=()=>post({action:"boost",c:bs,mins:60});
   const cb=el.querySelector("#bsCancel"); if(cb) cb.onclick=()=>post({action:"cancelBoost"});
   el.querySelector("#hOn").onchange=e=>{ heatDraft.on=e.target.checked; heatDirty=true; };
   el.querySelector("#hSave").onclick=()=>post({action:"save",schedule:heatDraft});
   el.querySelectorAll("input[type=time]").forEach(i=>i.onchange=()=>{ if(i.value){ heatDraft[i.dataset.k][+i.dataset.i].t=i.value; heatDirty=true; } });
-  el.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{ const e=heatDraft[b.dataset.k][+b.dataset.i]; e.c=Math.min(30,Math.max(5,e.c+ +b.dataset.d)); heatDirty=true; heatRender(); });
+  el.querySelectorAll("input.tr[data-k]").forEach(r=>{ heatPaint(r); r.oninput=()=>{ const v=+r.value; heatDraft[r.dataset.k][+r.dataset.i].c=v; r.nextElementSibling.textContent=v+"°"; heatPaint(r); heatDirty=true; }; });
   el.querySelectorAll("button[data-del]").forEach(b=>b.onclick=()=>{ heatDraft[b.dataset.k].splice(+b.dataset.i,1); heatDirty=true; heatRender(); });
   el.querySelectorAll("button[data-add]").forEach(b=>b.onclick=()=>{ const l=heatDraft[b.dataset.add]; l.push({t:"12:00",c:20}); heatDirty=true; heatRender(); });
 }
