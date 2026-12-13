@@ -11,8 +11,8 @@ const PC = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
 
 const cors = env => ({
   "Access-Control-Allow-Origin": (env && env.ALLOW_ORIGIN) || "*",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "content-type, x-key",
   "Vary": "Origin"
 });
 const reply = (obj, status, env, maxAge) => new Response(JSON.stringify(obj), {
@@ -99,11 +99,12 @@ async function hmac(key, msg) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg))).toUpperCase();
 }
-async function tuya(env, path, token) {
+async function tuya(env, path, token, body) {
   const host = env.TUYA_HOST || "https://openapi.tuyaeu.com", t = String(Date.now()), nonce = crypto.randomUUID();
-  const str = ["GET", await sha256(""), "", path].join("\n");
+  const bs = body ? JSON.stringify(body) : "";
+  const str = [body ? "POST" : "GET", await sha256(bs), "", path].join("\n");
   const sign = await hmac(env.TUYA_SECRET, env.TUYA_ID + (token || "") + t + nonce + str);
-  const r = await fetch(host + path, { headers: { client_id: env.TUYA_ID, sign, t, sign_method: "HMAC-SHA256", nonce, ...(token ? { access_token: token } : {}) } });
+  const r = await fetch(host + path, { method: body ? "POST" : "GET", ...(body ? { body: bs } : {}), headers: { client_id: env.TUYA_ID, sign, t, sign_method: "HMAC-SHA256", nonce, ...(body ? { "content-type": "application/json" } : {}), ...(token ? { access_token: token } : {}) } });
   const j = await r.json(); if (!j.success) throw new Error("Tuya: " + (j.msg || j.code || r.status)); return j.result;
 }
 async function diagnose(env) {
@@ -157,6 +158,88 @@ async function alerts(region, raw) {
   return { fetched: new Date().toISOString(), items };
 }
 
+/* ---------- Heating schedule (runs here, so it works with the tablet off) ----------
+   Needs: a KV namespace bound as HEAT, a secret CTRL_KEY (your PIN), and a Cron Trigger every 5 minutes.
+   While the schedule is on, the thermostat is kept in manual mode and this code sets the target
+   temperature. Turn it off and the thermostat goes back to its own auto programme. */
+const DEF_SCHED = {
+  on: false,
+  wd: [{ t: "06:30", c: 21 }, { t: "08:30", c: 17 }, { t: "15:30", c: 20 }, { t: "22:00", c: 16 }],
+  we: [{ t: "07:30", c: 21 }, { t: "22:30", c: 16 }],
+  boost: null
+};
+async function loadSched(env) {
+  if (!env.HEAT) throw new Error("Storage (KV binding HEAT) is not set up yet");
+  const j = await env.HEAT.get("sched", "json");
+  return { ...DEF_SCHED, ...(j || {}) };
+}
+function londonNow(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d || new Date()).map(x => [x.type, x.value]));
+  const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday);
+  return { dow, min: (+p.hour % 24) * 60 + +p.minute };
+}
+const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+function wantedTemp(s, now) {
+  const list = dow => (dow === 0 || dow === 6 ? s.we : s.wd).slice().sort((a, b) => toMin(a.t) - toMin(b.t));
+  const today = list(now.dow).filter(e => toMin(e.t) <= now.min);
+  if (today.length) return today[today.length - 1].c;
+  const prev = list((now.dow + 6) % 7);
+  return prev.length ? prev[prev.length - 1].c : null;
+}
+function cleanSched(x) {
+  const row = r => (Array.isArray(r) ? r : []).slice(0, 8).map(e => ({ t: /^([01]\d|2[0-3]):[0-5]\d$/.test(e && e.t) ? e.t : null, c: Math.min(30, Math.max(5, Math.round(+e.c))) })).filter(e => e.t && isFinite(e.c));
+  return { on: !!x.on, wd: row(x.wd), we: row(x.we), boost: x.boost && x.boost.until > Date.now() ? { until: +x.boost.until, c: Math.min(30, Math.max(5, Math.round(+x.boost.c))) } : null };
+}
+async function tuyaSend(env, cmds) {
+  const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token, id = env.TUYA_DEVICE;
+  const spec = await tuya(env, "/v1.0/devices/" + id + "/specifications", tok).catch(() => null);
+  const defs = {}; ((spec && spec.functions) || []).forEach(d => { try { defs[d.code] = JSON.parse(d.values); } catch (e) {} });
+  const commands = cmds.map(c => {
+    if (c.code === "temp_set") { const sc = (defs.temp_set && defs.temp_set.scale) || 0; return { code: "temp_set", value: Math.round(c.value * Math.pow(10, sc)) }; }
+    return c;
+  });
+  return tuya(env, "/v1.0/devices/" + id + "/commands", tok, { commands });
+}
+async function heatTick(env, force) {
+  const s = await loadSched(env);
+  if (!s.on) return { skipped: "schedule is off" };
+  const now = londonNow(), boost = s.boost && s.boost.until > Date.now() ? s.boost : null;
+  const want = boost ? boost.c : wantedTemp(s, now);
+  if (want == null) return { skipped: "nothing to set" };
+  const t = await thermostat(env), cmds = [];
+  if (t.raw.switch === false) cmds.push({ code: "switch", value: true });
+  if (t.raw.mode !== "manual") cmds.push({ code: "mode", value: "manual" });
+  if (t.target !== want || force) cmds.push({ code: "temp_set", value: want });
+  if (boost == null && s.boost) { s.boost = null; await env.HEAT.put("sched", JSON.stringify(s)); }
+  if (cmds.length) await tuyaSend(env, cmds);
+  return { want, sent: cmds.map(c => c.code) };
+}
+async function heatingState(env) {
+  const s = await loadSched(env), now = londonNow(), boost = s.boost && s.boost.until > Date.now() ? s.boost : null;
+  return { schedule: { ...s, boost }, wanted: s.on ? (boost ? boost.c : wantedTemp(s, now)) : null };
+}
+async function heatingAction(env, req) {
+  if (!env.CTRL_KEY) return [{ error: "Control PIN (CTRL_KEY) is not set on the Worker" }, 403];
+  const b = await req.json().catch(() => ({}));
+  if (!(req.headers.get("x-key") === env.CTRL_KEY)) return [{ error: "Wrong PIN" }, 401];
+  const s = await loadSched(env);
+  if (b.action === "save") {
+    const n = cleanSched({ ...b.schedule, boost: s.boost });
+    await env.HEAT.put("sched", JSON.stringify(n));
+    if (n.on) await heatTick(env, true);
+    else if (s.on) await tuyaSend(env, [{ code: "mode", value: "auto" }]);
+  } else if (b.action === "boost") {
+    const c = Math.min(30, Math.max(5, Math.round(+b.c))), mins = Math.min(480, Math.max(10, Math.round(+b.mins || 60)));
+    s.boost = { until: Date.now() + mins * 60000, c };
+    await env.HEAT.put("sched", JSON.stringify(s));
+    if (s.on) await heatTick(env, true); else await tuyaSend(env, [{ code: "temp_set", value: c }]);
+  } else if (b.action === "cancelBoost") {
+    s.boost = null; await env.HEAT.put("sched", JSON.stringify(s));
+    if (s.on) await heatTick(env, true);
+  } else return [{ error: "Unknown action" }, 400];
+  return [await heatingState(env), 200];
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -182,8 +265,11 @@ export default {
         const tok = (await tuya(env, "/v1.0/token?grant_type=1")).access_token;
         return reply(await tuya(env, "/v2.0/cloud/thing/" + env.TUYA_DEVICE + "/shadow/properties", tok), 200, env);
       }
+      if (u.pathname === "/heating" && req.method === "POST") { const [o, c] = await heatingAction(env, req); return reply(o, c, env); }
+      if (u.pathname === "/heating") return reply(await heatingState(env), 200, env);
       if (u.pathname === "/thermo") return reply(await thermostat(env), 200, env, 30);
-      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo", "/alerts"] }, 200, env);
+      return reply({ ok: true, routes: ["/addresses?postcode=", "/schedule?uprn=", "/thermo", "/alerts", "/heating"] }, 200, env);
     } catch (e) { return reply({ error: String(e.message || e) }, 502, env); }
-  }
+  },
+  async scheduled(event, env, ctx) { ctx.waitUntil(heatTick(env).catch(() => {})); }
 };

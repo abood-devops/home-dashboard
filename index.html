@@ -183,7 +183,7 @@ main[hidden]{display:none}
   .big b{font-size:5.4rem}
   .meta .date{display:none}
   #viewToday{display:flex;flex-direction:column}
-  #viewToday[hidden],#viewEnergy[hidden]{display:none}
+  #viewToday[hidden],#viewEnergy[hidden],#viewHeat[hidden]{display:none}
   .periods{grid-template-columns:1fr;gap:1.1rem}
   .hourly .chart{height:270px}
   .bigclock{font-size:5.6rem}
@@ -291,6 +291,31 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .brow input,.brow select{width:100%;min-width:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem;font:inherit;min-height:44px}
 .brow label{display:grid;gap:.2rem;font-size:.8rem;color:var(--muted)}
 .app{transition:filter .6s,transform 2s ease-in-out}
+
+/* heating tab */
+#viewHeat{display:block;overflow:auto}
+.heatc{padding:1.2rem 1.4rem;display:grid;gap:1.1rem;align-content:start}
+.heatc .hrow{display:flex;flex-wrap:wrap;gap:.8rem 2rem;align-items:center}
+.heatc .big{font-size:clamp(2.2rem,6vmin,3.6rem);font-weight:700;line-height:1}
+.heatc .big small{font-size:.4em;color:var(--muted);font-weight:600}
+.heatc .lbl{color:var(--muted);font-size:.9rem;display:block;margin-bottom:.15rem}
+.heatc .step{display:inline-flex;align-items:center;gap:.5rem}
+.heatc .step button,.heatc .btn{min-height:44px}
+.heatc .step button{width:44px;border-radius:12px;border:0;background:var(--line);color:var(--ink);font-size:1.3rem;font-weight:700}
+.heatc .step b{min-width:3.2rem;text-align:center;font-size:1.3rem}
+.heatc .sched{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:1rem}
+.heatc .blk{background:rgba(255,255,255,.05);border-radius:16px;padding:.8rem 1rem;display:grid;gap:.5rem;align-content:start}
+.heatc .blk h3{font-size:1rem;margin:0}
+.heatc .er{display:flex;align-items:center;gap:.6rem}
+.heatc input[type=time]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.5rem .6rem;font:inherit;min-height:44px}
+.heatc .blk .btn{width:100%;box-sizing:border-box}
+.heatc .x{margin-left:auto;background:none;border:0;color:var(--muted);font-size:1.4rem;min-width:44px;min-height:44px}
+.heatc .msg{color:var(--muted);min-height:1.3em}
+.heatc .msg.err{color:#FF8A80}
+.heatc .pin{display:flex;gap:.6rem;align-items:center}
+.heatc .pin input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.5rem .7rem;font:inherit;min-height:44px;width:9rem}
+.heatc .on{display:flex;align-items:center;gap:.6rem}
+.heatc .on input{width:1.3rem;height:1.3rem}
 </style>
 </head>
 <body>
@@ -301,7 +326,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
       <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="12" width="4" height="12" rx="2" fill="#1BA5B0"/><rect x="8" y="6" width="4" height="18" rx="2" fill="#1BA5B0"/><rect x="14" y="14" width="4" height="10" rx="2" fill="#D68A12"/><rect x="20" y="4" width="4" height="20" rx="2" fill="#D68A12"/></svg>
       <h1>Home</h1>
     </div>
-    <nav class="tabs" role="tablist" aria-label="Views"><button role="tab" id="tabToday" aria-selected="true">Today</button><button role="tab" id="tabEnergy" aria-selected="false">Energy</button></nav>
+    <nav class="tabs" role="tablist" aria-label="Views"><button role="tab" id="tabToday" aria-selected="true">Today</button><button role="tab" id="tabEnergy" aria-selected="false">Energy</button><button role="tab" id="tabHeat" aria-selected="false">Heating</button></nav>
     <div class="meta">
       <span class="status load" id="status"><i></i><span id="statusText">Starting</span></span>
       <span class="date" id="dateNow"></span>
@@ -322,6 +347,8 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
       <aside class="outlook" id="outlook" aria-label="Next few days"></aside></div>
     </section>
   </main>
+
+  <main id="viewHeat" hidden><section class="card heatc" id="heatCard" aria-label="Heating"></section></main>
 
   <main id="viewEnergy" hidden>
     <section class="card hero" id="hero" aria-label="Electricity summary"></section>
@@ -1298,11 +1325,83 @@ function drawHour(){
 
 /* tabs */
 function setView(v){
-  viewName=v; $("viewToday").hidden=v!=="today"; $("viewEnergy").hidden=v!=="energy";
+  viewName=v; $("viewToday").hidden=v!=="today"; $("viewEnergy").hidden=v!=="energy"; $("viewHeat").hidden=v!=="heat";
   $("app").classList.toggle("v-today",v==="today"); $("app").classList.toggle("v-energy",v==="energy");
-  $("tabToday").setAttribute("aria-selected",v==="today"); $("tabEnergy").setAttribute("aria-selected",v==="energy");
+  $("tabToday").setAttribute("aria-selected",v==="today"); $("tabEnergy").setAttribute("aria-selected",v==="energy"); $("tabHeat").setAttribute("aria-selected",v==="heat");
+  if(v==="heat") heatLoad();
   hideTips(); requestAnimationFrame(draw);
 }
+
+
+/* ---------- Heating tab ---------- */
+let heat=null, heatDraft=null, heatMsg="", heatErr=false, heatLast=0;
+function heatPin(){ try{ return localStorage.getItem(LS+"-pin")||""; }catch(e){ return ""; } }
+async function heatLoad(){
+  if(!BINS_API||SAMPLE_WX){ if(SAMPLE_WX&&!heat){ heat={schedule:{on:true,wd:[{t:"06:30",c:21},{t:"08:30",c:17},{t:"15:30",c:20},{t:"22:00",c:16}],we:[{t:"07:30",c:21},{t:"22:30",c:16}],boost:null},wanted:20}; heatDraft=JSON.parse(JSON.stringify(heat.schedule)); } heatRender(); return; }
+  if(Date.now()-heatLast<15000&&heat){ heatRender(); return; }
+  heatLast=Date.now();
+  try{ const r=await fetch(BINS_API+"/heating"); const j=await r.json(); if(j&&j.schedule){ heat=j; if(!heatDraft||!heatDirty) heatDraft=JSON.parse(JSON.stringify(j.schedule)); heatMsg=""; } else { heatMsg=(j&&j.error)||"Could not load the heating schedule."; heatErr=true; } }
+  catch(e){ heatMsg="Could not reach the heating service."; heatErr=true; }
+  heatFetchThermo(); heatRender();
+}
+let heatDirty=false;
+async function heatFetchThermo(){ try{ await fetchThermo(); }catch(e){} }
+function heatNext(sc){
+  const now=localKS(new Date()), n=new Date(), dow=new Date(now.key+"T12:00:00Z").getUTCDay(), min=now.slot*30+(n.getUTCMinutes()%30);
+  const tm=x=>+x.t.slice(0,2)*60+ +x.t.slice(3);
+  const list=d=>((d===0||d===6)?sc.we:sc.wd).slice().sort((a,b)=>tm(a)-tm(b));
+  const later=list(dow).filter(e=>tm(e)>min);
+  if(later.length) return `Next: ${later[0].c}° at ${t12(later[0].t)}`;
+  const nx=list((dow+1)%7)[0]; return nx?`Next: ${nx.c}° at ${t12(nx.t)} tomorrow`:"";
+}
+function heatRows(key){
+  return (heatDraft[key]||[]).map((e,i)=>`<div class="er"><input type="time" value="${e.t}" data-k="${key}" data-i="${i}" data-f="t" aria-label="Time"><span class="step"><button type="button" data-k="${key}" data-i="${i}" data-d="-1" aria-label="Cooler">−</button><b>${e.c}°</b><button type="button" data-k="${key}" data-i="${i}" data-d="1" aria-label="Warmer">+</button></span><button type="button" class="x" data-k="${key}" data-i="${i}" data-del="1" aria-label="Remove">×</button></div>`).join("")+`<button type="button" class="btn" data-add="${key}">Add a time</button>`;
+}
+function heatRender(){
+  const el=$("heatCard"); if(!el) return;
+  if(!heat||!heatDraft){ el.innerHTML=`<div class="head"><h2>Heating</h2></div><div class="msg ${heatErr?"err":""}">${heatMsg||"Loading…"}</div>`; return; }
+  const t=thermo, sc=heat.schedule, b=sc.boost;
+  const state=t?`${t.heating?"Heating on":"Heating off"}`:"";
+  const tgt=t&&t.target!=null?t.target:(heat.wanted||20);
+  el.innerHTML=`
+    <div class="head"><h2>Heating</h2><span>${state}</span></div>
+    <div class="hrow">
+      <div><span class="lbl">Inside now</span><div class="big">${t&&t.current!=null?t.current.toFixed(1):"–"}<small>°C</small></div></div>
+      <div><span class="lbl">Target</span><div class="big">${tgt}<small>°C</small></div></div>
+      <div><span class="lbl">Quick boost</span><span class="step"><button type="button" id="bsDn" aria-label="Cooler">−</button><b id="bsV">${Math.min(30,Math.round(tgt)+1)}°</b><button type="button" id="bsUp" aria-label="Warmer">+</button></span> <button type="button" class="btn primary" id="bsGo">Boost 1 hour</button></div>
+      ${b?`<div><span class="lbl">Boost until ${hhmm(new Date(b.until))}</span><button type="button" class="btn" id="bsCancel">Cancel boost</button></div>`:""}
+    </div>
+    <label class="on"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule (the thermostat's own programme is paused while this is on)</label>
+    <div class="msg">${sc.on?`Schedule wants ${heat.wanted}° now. ${heatNext(sc)}`:"Schedule is off. The thermostat follows its own programme."}</div>
+    <div class="sched"><div class="blk"><h3>Weekdays, Monday to Friday</h3>${heatRows("wd")}</div><div class="blk"><h3>Weekends, Saturday and Sunday</h3>${heatRows("we")}</div></div>
+    <div class="hrow"><button type="button" class="btn primary" id="hSave">Save schedule</button>
+      <span class="pin"><label for="hPin" class="lbl" style="margin:0">PIN</label><input id="hPin" type="password" inputmode="numeric" autocomplete="off" value="${heatPin()}"></span></div>
+    <div class="msg ${heatErr?"err":""}" id="hMsg" aria-live="polite">${heatMsg}</div>`;
+  heatWire(el, tgt);
+}
+function heatWire(el,tgt){
+  let bs=Math.min(30,Math.round(tgt)+1);
+  const bsv=el.querySelector("#bsV"), pin=()=>{ const v=el.querySelector("#hPin").value.trim(); try{ localStorage.setItem(LS+"-pin",v); }catch(e){} return v; };
+  const say=(m,er)=>{ heatMsg=m; heatErr=!!er; const x=el.querySelector("#hMsg"); if(x){ x.textContent=m; x.className="msg"+(er?" err":""); } };
+  async function post(body){
+    say("Sending…");
+    try{ const r=await fetch(BINS_API+"/heating",{method:"POST",headers:{"content-type":"application/json","x-key":pin()},body:JSON.stringify(body)}); const j=await r.json();
+      if(!r.ok){ say(j.error||"That didn't work.",true); return false; }
+      heat=j; heatDirty=false; heatDraft=JSON.parse(JSON.stringify(j.schedule)); heatMsg="Done. The thermostat can take a minute or two to follow."; heatErr=false; heatRender(); setTimeout(fetchThermo,20000); return true; }
+    catch(e){ say("Could not reach the heating service.",true); return false; }
+  }
+  el.querySelector("#bsUp").onclick=()=>{ bs=Math.min(30,bs+1); bsv.textContent=bs+"°"; };
+  el.querySelector("#bsDn").onclick=()=>{ bs=Math.max(5,bs-1); bsv.textContent=bs+"°"; };
+  el.querySelector("#bsGo").onclick=()=>post({action:"boost",c:bs,mins:60});
+  const cb=el.querySelector("#bsCancel"); if(cb) cb.onclick=()=>post({action:"cancelBoost"});
+  el.querySelector("#hOn").onchange=e=>{ heatDraft.on=e.target.checked; heatDirty=true; };
+  el.querySelector("#hSave").onclick=()=>post({action:"save",schedule:heatDraft});
+  el.querySelectorAll("input[type=time]").forEach(i=>i.onchange=()=>{ if(i.value){ heatDraft[i.dataset.k][+i.dataset.i].t=i.value; heatDirty=true; } });
+  el.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{ const e=heatDraft[b.dataset.k][+b.dataset.i]; e.c=Math.min(30,Math.max(5,e.c+ +b.dataset.d)); heatDirty=true; heatRender(); });
+  el.querySelectorAll("button[data-del]").forEach(b=>b.onclick=()=>{ heatDraft[b.dataset.k].splice(+b.dataset.i,1); heatDirty=true; heatRender(); });
+  el.querySelectorAll("button[data-add]").forEach(b=>b.onclick=()=>{ const l=heatDraft[b.dataset.add]; l.push({t:"12:00",c:20}); heatDirty=true; heatRender(); });
+}
+setInterval(()=>{ if(viewName==="heat"&&!heatDirty) heatLoad(); },60000);
 
 /* ---------- living background (original artwork, drawn in code) ---------- */
 const OV=Object.fromEntries((HASH.match(/\b(?:uv|al|[wtsmp])=\w+/g)||[]).map(x=>x.split("=")));
@@ -1552,10 +1651,10 @@ fetchBinCache(); setInterval(fetchBinCache,6*3600*1000);
 fetchThermo(); setInterval(fetchThermo,5*60*1000);
 fetchAlerts(); setInterval(fetchAlerts,30*60*1000);
 fetchPrayer(); setInterval(fetchPrayer,3*3600*1000);
-$("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy");
+$("tabToday").onclick=()=>setView("today"); $("tabEnergy").onclick=()=>setView("energy"); $("tabHeat").onclick=()=>setView("heat");
 let lastTouch=Date.now();
 ["pointerdown","keydown"].forEach(e=>document.addEventListener(e,()=>{ lastTouch=Date.now(); }));
-setInterval(()=>{ if(viewName==="energy"&&Date.now()-lastTouch>120000) setView("today"); },10000);
+setInterval(()=>{ if(viewName!=="today"&&Date.now()-lastTouch>120000) setView("today"); },10000);
 
 /* ---------- start ---------- */
 cfg = HASH.includes("demo") ? {demo:true} : loadCfg();

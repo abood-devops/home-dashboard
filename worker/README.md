@@ -27,3 +27,14 @@ Then open `/thermo` on the Worker address to see the live readings.
 ## Weather warnings
 
 `/alerts?region=NE` returns active Met Office warnings (yellow, amber, red) for a region as JSON. `/alerts?region=NE&raw=1` shows the raw feed, useful if the format ever changes. After updating the Worker, open `/alerts` on your Worker address to check it responds.
+
+
+## Heating schedule (optional, needs three one-time steps)
+
+The Heating tab in the dashboard edits a weekly schedule that the Worker applies to the thermostat (it keeps working with the tablet off).
+
+1. **Storage:** Cloudflare dashboard > Storage & Databases > KV > Create a namespace (call it `heating`). Then your Worker > Settings > Bindings > Add > KV namespace, variable name `HEAT`, pick `heating`.
+2. **PIN:** Worker > Settings > Variables and Secrets > Add a Secret named `CTRL_KEY` with a PIN you choose (digits are fine). Type the same PIN into the dashboard's Heating tab once per device.
+3. **Timer:** Worker > Settings > Triggers > Cron Triggers > Add `*/5 * * * *` (every 5 minutes).
+
+Then paste the updated `bins-worker.js` and Deploy. While the schedule is on, the thermostat is held in manual mode and the Worker sets its target. Switch the schedule off and it goes back to its own auto programme.
