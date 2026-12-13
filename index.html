@@ -324,6 +324,9 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .heatc input.tr::-moz-range-track{height:10px;border-radius:6px;background:linear-gradient(90deg,#5B8CFF,#F2B25C 60%,#FF7A59)}
 .heatc input.tr::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-10px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .heatc input.tr::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:#fff;border:0;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.hdot{display:inline-flex;align-items:center;gap:.5rem}
+.hdot i{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;background:#6B7599}
+.hdot.on{color:#FFB070;font-weight:700}.hdot.on i{background:#FF8A3D;box-shadow:0 0 10px 2px rgba(255,138,61,.7)}
 .heatc .tv{min-width:3rem;text-align:right;font-size:1.25rem}
 .heatc .bsr{display:inline-flex;align-items:center;gap:.6rem;min-width:220px}
 .heatc .er .x{margin-left:0}
@@ -1378,7 +1381,7 @@ function heatRender(){
   const el=$("heatCard"); if(!el) return;
   if(!heat||!heatDraft){ el.innerHTML=`<div class="head"><h2>Heating</h2></div><div class="msg ${heatErr?"err":""}">${heatMsg||"Loading…"}</div>`; return; }
   const t=thermo, sc=heat.schedule, b=sc.boost;
-  const state=t?`${t.heating?"Heating on":"Heating off"}`:"";
+  const state=t?`<span class="hdot ${t.heating?"on":"off"}"><i></i>${t.heating?"Heating on":"Heating off"}</span>`:"";
   const tgt=t&&t.target!=null?t.target:(heat.wanted||20);
   el.innerHTML=`
     <div class="head"><h2>Heating</h2><span>${state}</span></div>
