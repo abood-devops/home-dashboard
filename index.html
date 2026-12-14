@@ -334,14 +334,21 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 
 .heatc .paint{display:grid;gap:.2rem}
 .heatc .paint .hint{margin:0}
-.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:150px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:76px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .heatc .cell{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:rgba(255,255,255,.05);border-radius:6px;overflow:hidden;min-width:0}
 .heatc .cell i{display:block;width:100%;border-radius:5px 5px 0 0;pointer-events:none}
 .heatc .cell span{font-size:.72rem;line-height:1.5;color:var(--ink);pointer-events:none}
+.heatc .cell.sel{outline:2px solid #8FB0FF;outline-offset:-2px;background:rgba(143,176,255,.25)}
 .heatc .cell.cur{outline:2px solid #fff;outline-offset:-2px}
-@media (max-width:600px){.heatc .cell span{font-size:.56rem;letter-spacing:-.05em}.heatc .strip{gap:1px}}
-.heatc .axis{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:.25rem}
+@media (max-width:600px){.heatc .cell span{font-size:.56rem;letter-spacing:-.05em}.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:76px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}}
+.heatc .axis{max-width:760px;display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:.25rem}
 .heatc .axis span{font-size:.75rem;color:var(--muted);white-space:nowrap}
+#tpop{position:fixed;z-index:60;background:#161C36;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:.7rem;box-shadow:0 12px 40px rgba(0,0,0,.55);width:min(280px,calc(100vw - 16px))}
+#tpop .tp-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:.5rem;color:var(--ink)}
+#tpop .tp-x{background:none;border:0;color:var(--muted);font-size:1.4rem;min-width:40px;min-height:40px}
+#tpop .tp-g{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem}
+#tpop .tp-g button{border:0;border-radius:12px;min-height:46px;font:inherit;font-weight:700;color:#10131F;font-size:1.05rem}
+#tpop .tp-g button.cur{outline:3px solid #fff}
 </style>
 </head>
 <body>
@@ -1385,17 +1392,38 @@ function heatNext(sc){
   if(later.length) return `Next: ${later[0].c}° at ${t12(later[0].t)}`;
   const nx=list((dow+1)%7)[0]; return nx?`Next: ${nx.c}° at ${t12(nx.t)} tomorrow`:"";
 }
-let heatSlots=null, heatSlotsFor=null, heatBrush=21;
+let heatSlots=null, heatSlotsFor=null;
 function slotsOf(list){ const r=(list||[]).slice().sort((a,b)=>a.t<b.t?-1:1); if(!r.length) return Array(24).fill(18); return Array.from({length:24},(_,h)=>{ const t=String(h).padStart(2,"0")+":00"; let c=r[r.length-1].c; for(const e of r){ if(e.t<=t) c=e.c; } return c; }); }
 function rowsOf(sl){ const p=h=>String(h).padStart(2,"0")+":00", out=[{t:"00:00",c:sl[0]}]; for(let h=1;h<24;h++) if(sl[h]!==sl[h-1]) out.push({t:p(h),c:sl[h]}); return out; }
 function heatCol(c){ const p=Math.min(1,Math.max(0,(c-10)/15)); return p<.6?mixc("#5B8CFF","#F2B25C",p/.6):mixc("#F2B25C","#FF7A59",(p-.6)/.4); }
-function heatCell(c,h,key,nowH){ return `<div class="cell${h===nowH?" cur":""}" data-k="${key}" data-h="${h}"><i style="height:${14+Math.min(1,Math.max(0,(c-10)/15))*84}px;background:${heatCol(c)}"></i><span>${c}</span></div>`; }
+const heatH=c=>10+Math.min(1,Math.max(0,(c-10)/15))*46;
+function heatCell(c,h,key,nowH){ return `<div class="cell${h===nowH?" cur":""}" data-k="${key}" data-h="${h}"><i style="height:${heatH(c)}px;background:${heatCol(c)}"></i><span>${c}</span></div>`; }
 function heatStrip(key,nowH){
   const ax=Array.from({length:24},(_,h)=>`<span>${h%6===0?t12(String(h).padStart(2,"0")+":00"):""}</span>`).join("");
   return `<div class="strip" data-k="${key}">${heatSlots[key].map((c,h)=>heatCell(c,h,key,nowH)).join("")}</div><div class="axis">${ax}</div>`;
 }
+function heatClosePick(){ const p=document.getElementById("tpop"); if(p) p.remove(); document.querySelectorAll(".heatc .cell.sel").forEach(c=>c.classList.remove("sel")); }
+function heatPick(st,key,lo,hi,cells,mark){
+  heatClosePick(); mark&&0;
+  cells().forEach((c,h)=>c.classList.toggle("sel",h>=lo&&h<=hi));
+  const hl=h=>t12(String(h%24).padStart(2,"0")+":00"), cur=heatSlots[key][lo];
+  const p=document.createElement("div"); p.id="tpop"; p.setAttribute("role","dialog");
+  p.innerHTML=`<div class="tp-h"><b>${lo===hi?hl(lo):hl(lo)+" to "+hl(hi+1)}</b><button type="button" class="tp-x" aria-label="Close">×</button></div><div class="tp-g">${Array.from({length:16},(_,i)=>10+i).map(c=>`<button type="button" data-c="${c}" style="background:${heatCol(c)}"${c===cur?' class="cur"':""}>${c}°</button>`).join("")}</div>`;
+  document.body.appendChild(p);
+  const r=st.getBoundingClientRect(), w=p.offsetWidth, hgt=p.offsetHeight;
+  let x,y;
+  if(innerWidth<700){ x=(innerWidth-w)/2; y=innerHeight-hgt-8; }
+  else if(r.right+w+24<innerWidth){ x=r.right+20; y=Math.min(innerHeight-hgt-8,Math.max(8,r.top-60)); }
+  else { x=Math.min(innerWidth-w-8,Math.max(8,r.left+(r.width*((lo+hi+1)/2)/24)-w/2)); y=r.bottom+36; if(y+hgt>innerHeight-8) y=Math.max(8,r.top-hgt-8); }
+  p.style.left=x+"px"; p.style.top=y+"px";
+  p.querySelector(".tp-x").onclick=heatClosePick;
+  p.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{
+    const c=+b.dataset.c; for(let h=lo;h<=hi;h++){ heatSlots[key][h]=c; const cell=cells()[h]; cell.querySelector("i").style.height=heatH(c)+"px"; cell.querySelector("i").style.background=heatCol(c); cell.querySelector("span").textContent=c; }
+    heatDraft[key]=rowsOf(heatSlots[key]); heatDirty=true; heatClosePick();
+  });
+}
 function heatRender(){
-  const el=$("heatCard"); if(!el) return;
+  const el=$("heatCard"); if(!el) return; heatClosePick();
   if(!heat||!heatDraft){ el.innerHTML=`<div class="head"><h2>Heating</h2></div><div class="msg ${heatErr?"err":""}">${heatMsg||"Loading…"}</div>`; return; }
   if(heatSlotsFor!==heatDraft){ heatSlots={wd:slotsOf(heatDraft.wd),we:slotsOf(heatDraft.we)}; heatSlotsFor=heatDraft; }
   const nowH=+new Date().toLocaleString("en-GB",{timeZone:TZ,hour:"2-digit",hour12:false})%24, nowD=new Date().toLocaleDateString("en-GB",{timeZone:TZ,weekday:"short"}), isWe=nowD==="Sat"||nowD==="Sun";
@@ -1412,7 +1440,7 @@ function heatRender(){
     </div>
     <label class="on"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule (the thermostat's own programme is paused while this is on)</label>
     <div class="msg">${sc.on?`Schedule wants ${heat.wanted}° now. ${heatNext(sc)}`:"Schedule is off. The thermostat follows its own programme."}</div>
-    <div class="paint"><span class="lbl">Paint temperature</span><span class="bsr"><input type="range" class="tr" id="brush" min="10" max="25" step="1" value="${heatBrush}" aria-label="Paint temperature"><b class="tv" id="brV">${heatBrush}°</b></span><span class="lbl hint">Drag across the hours below to set them to this temperature.</span></div>
+    <div class="msg">Tap an hour, or drag across several, then pick a temperature.</div>
     <div class="blk"><h3>Weekdays, Monday to Friday</h3>${heatStrip("wd",isWe?-1:nowH)}</div>
     <div class="blk"><h3>Weekends, Saturday and Sunday</h3>${heatStrip("we",isWe?nowH:-1)}</div>
     <div class="hrow"><button type="button" class="btn primary" id="hSave">Save schedule</button></div>
@@ -1438,13 +1466,15 @@ function heatWire(el,tgt){
   const cb=el.querySelector("#bsCancel"); if(cb) cb.onclick=()=>post({action:"cancelBoost"});
   el.querySelector("#hOn").onchange=e=>{ heatDraft.on=e.target.checked; heatDirty=true; };
   el.querySelector("#hSave").onclick=()=>post({action:"save",schedule:heatDraft});
-  const br=el.querySelector("#brush"), brv=el.querySelector("#brV"); br.oninput=()=>{ heatBrush=+br.value; brv.textContent=heatBrush+"°"; heatPaint(br); }; heatPaint(br);
   el.querySelectorAll(".strip").forEach(st=>{
-    const key=st.dataset.k; let on=false;
-    const hit=e=>{ const c=document.elementFromPoint(e.clientX,e.clientY), cell=c&&c.closest&&c.closest(".cell"); if(!cell||cell.dataset.k!==key) return; const h=+cell.dataset.h; if(heatSlots[key][h]===heatBrush) return; heatSlots[key][h]=heatBrush; cell.querySelector("i").style.height=(14+Math.min(1,Math.max(0,(heatBrush-10)/15))*84)+"px"; cell.querySelector("i").style.background=heatCol(heatBrush); cell.querySelector("span").textContent=heatBrush; heatDraft[key]=rowsOf(heatSlots[key]); heatDirty=true; };
-    st.onpointerdown=e=>{ on=true; try{ st.setPointerCapture(e.pointerId); }catch(x){} hit(e); e.preventDefault(); };
-    st.onpointermove=e=>{ if(on) hit(e); };
-    st.onpointerup=st.onpointercancel=()=>{ on=false; };
+    const key=st.dataset.k; let on=false, a=0, z=0;
+    const cells=()=>st.querySelectorAll(".cell");
+    const mark=()=>cells().forEach((c,h)=>c.classList.toggle("sel",h>=Math.min(a,z)&&h<=Math.max(a,z)));
+    const at=e=>{ const c=document.elementFromPoint(e.clientX,e.clientY), cell=c&&c.closest&&c.closest(".cell"); return cell&&cell.dataset.k===key?+cell.dataset.h:null; };
+    st.onpointerdown=e=>{ const h=at(e); if(h==null) return; heatClosePick(); on=true; a=z=h; try{ st.setPointerCapture(e.pointerId); }catch(x){} mark(); e.preventDefault(); };
+    st.onpointermove=e=>{ if(!on) return; const h=at(e); if(h!=null&&h!==z){ z=h; mark(); } };
+    st.onpointerup=e=>{ if(!on) return; on=false; heatPick(st,key,Math.min(a,z),Math.max(a,z),cells,mark); };
+    st.onpointercancel=()=>{ on=false; };
   });
 }
 setInterval(()=>{ if(viewName==="heat"&&!heatDirty) heatLoad(); },60000);
@@ -1710,7 +1740,7 @@ setView(HASH.includes("energy") ? "energy" : "today");
 refreshWx();
 refresh();
 /* ---------- self-update: reload when a newer version of this page has been published ---------- */
-const BUILD="20261214-1330";
+const BUILD="20261214-1352";
 (function(){
   if(location.protocol==="file:") return;
   async function check(){
