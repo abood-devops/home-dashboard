@@ -187,7 +187,7 @@ function wantedTemp(s, now) {
   return prev.length ? prev[prev.length - 1].c : null;
 }
 function cleanSched(x) {
-  const row = r => (Array.isArray(r) ? r : []).slice(0, 8).map(e => ({ t: /^([01]\d|2[0-3]):[0-5]\d$/.test(e && e.t) ? e.t : null, c: Math.min(30, Math.max(5, Math.round(+e.c))) })).filter(e => e.t && isFinite(e.c));
+  const row = r => (Array.isArray(r) ? r : []).slice(0, 24).map(e => ({ t: /^([01]\d|2[0-3]):[0-5]\d$/.test(e && e.t) ? e.t : null, c: Math.min(30, Math.max(5, Math.round(+e.c))) })).filter(e => e.t && isFinite(e.c));
   return { on: !!x.on, wd: row(x.wd), we: row(x.we), boost: x.boost && x.boost.until > Date.now() ? { until: +x.boost.until, c: Math.min(30, Math.max(5, Math.round(+x.boost.c))) } : null };
 }
 async function tuyaSend(env, cmds) {
