@@ -296,7 +296,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 /* heating tab */
 #viewHeat{display:block;overflow:auto}
 #viewHeat[hidden]{display:none}
-.heatc{padding:1.2rem 1.4rem;display:grid;gap:1.1rem;align-content:start}
+.heatc{padding:1rem 1.3rem;display:grid;gap:.7rem;align-content:start}
 .heatc .hrow{display:flex;flex-wrap:wrap;gap:.8rem 2rem;align-items:center}
 .heatc .big{font-size:clamp(2.2rem,6vmin,3.6rem);font-weight:700;line-height:1}
 .heatc .big small{font-size:.4em;color:var(--muted);font-weight:600}
@@ -306,7 +306,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .heatc .step button{width:44px;border-radius:12px;border:0;background:var(--line);color:var(--ink);font-size:1.3rem;font-weight:700}
 .heatc .step b{min-width:3.2rem;text-align:center;font-size:1.3rem}
 .heatc .sched{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:1rem}
-.heatc .blk{background:rgba(255,255,255,.05);border-radius:16px;padding:.8rem 1rem;display:grid;gap:.5rem;align-content:start}
+.heatc .blk{background:rgba(255,255,255,.05);border-radius:16px;padding:.55rem .9rem;display:grid;gap:.3rem;align-content:start}
 .heatc .blk h3{font-size:1rem;margin:0}
 .heatc .er{display:flex;align-items:center;gap:.6rem}
 .heatc input[type=time]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:.5rem .6rem;font:inherit;min-height:44px}
@@ -327,6 +327,7 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 .hdot{display:inline-flex;align-items:center;gap:.5rem}
 .hdot i{width:.7rem;height:.7rem;border-radius:50%;display:inline-block;background:#6B7599}
 .hdot.on{color:#FFB070;font-weight:700}.hdot.on i{background:#FF8A3D;box-shadow:0 0 10px 2px rgba(255,138,61,.7)}
+.heatc .hright{margin-left:auto;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 .heatc .tv{min-width:3rem;text-align:right;font-size:1.25rem}
 .heatc .bsr{display:inline-flex;align-items:center;gap:.6rem;min-width:220px}
 .heatc .er .x{margin-left:0}
@@ -334,13 +335,13 @@ img.wi.mc{width:2rem;height:2rem;vertical-align:middle;margin:-.4rem .2rem -.4re
 
 .heatc .paint{display:grid;gap:.2rem}
 .heatc .paint .hint{margin:0}
-.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:76px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:56px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .heatc .cell{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:rgba(255,255,255,.05);border-radius:6px;overflow:hidden;min-width:0}
 .heatc .cell i{display:block;width:100%;border-radius:5px 5px 0 0;pointer-events:none}
-.heatc .cell span{font-size:.72rem;line-height:1.5;color:var(--ink);pointer-events:none}
+.heatc .cell span{font-size:.68rem;line-height:1.35;color:var(--ink);pointer-events:none}
 .heatc .cell.sel{outline:2px solid #8FB0FF;outline-offset:-2px;background:rgba(143,176,255,.25)}
 .heatc .cell.cur{outline:2px solid #fff;outline-offset:-2px}
-@media (max-width:600px){.heatc .cell span{font-size:.56rem;letter-spacing:-.05em}.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:76px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}}
+@media (max-width:600px){.heatc .cell span{font-size:.56rem;letter-spacing:-.05em}.heatc .strip{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:56px;max-width:760px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}}
 .heatc .axis{max-width:760px;display:grid;grid-template-columns:repeat(24,1fr);gap:2px;margin-top:.25rem}
 .heatc .axis span{font-size:.75rem;color:var(--muted);white-space:nowrap}
 #tpop{position:fixed;z-index:60;background:#161C36;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:.7rem;box-shadow:0 12px 40px rgba(0,0,0,.55);width:min(280px,calc(100vw - 16px))}
@@ -1396,7 +1397,7 @@ let heatSlots=null, heatSlotsFor=null;
 function slotsOf(list){ const r=(list||[]).slice().sort((a,b)=>a.t<b.t?-1:1); if(!r.length) return Array(24).fill(18); return Array.from({length:24},(_,h)=>{ const t=String(h).padStart(2,"0")+":00"; let c=r[r.length-1].c; for(const e of r){ if(e.t<=t) c=e.c; } return c; }); }
 function rowsOf(sl){ const p=h=>String(h).padStart(2,"0")+":00", out=[{t:"00:00",c:sl[0]}]; for(let h=1;h<24;h++) if(sl[h]!==sl[h-1]) out.push({t:p(h),c:sl[h]}); return out; }
 function heatCol(c){ const p=Math.min(1,Math.max(0,(c-10)/15)); return p<.6?mixc("#5B8CFF","#F2B25C",p/.6):mixc("#F2B25C","#FF7A59",(p-.6)/.4); }
-const heatH=c=>10+Math.min(1,Math.max(0,(c-10)/15))*46;
+const heatH=c=>8+Math.min(1,Math.max(0,(c-10)/15))*30;
 function heatCell(c,h,key,nowH){ return `<div class="cell${h===nowH?" cur":""}" data-k="${key}" data-h="${h}"><i style="height:${heatH(c)}px;background:${heatCol(c)}"></i><span>${c}</span></div>`; }
 function heatStrip(key,nowH){
   const ax=Array.from({length:24},(_,h)=>`<span>${h%3===0?t12(String(h).padStart(2,"0")+":00"):""}</span>`).join("");
@@ -1437,13 +1438,11 @@ function heatRender(){
       <div><span class="lbl">Target</span><div class="big">${tgt}<small>°C</small></div></div>
       <div><span class="lbl">Quick boost</span><span class="bsr"><input type="range" class="tr" id="bsS" min="10" max="25" step="1" value="${Math.min(25,Math.max(10,Math.round(tgt)+1))}" aria-label="Boost temperature"><b class="tv" id="bsV">${Math.min(25,Math.max(10,Math.round(tgt)+1))}°</b></span> <button type="button" class="btn primary" id="bsGo">Boost 1 hour</button></div>
       ${b?`<div><span class="lbl">Boost until ${hhmm(new Date(b.until))}</span><button type="button" class="btn" id="bsCancel">Cancel boost</button></div>`:""}
+      <div class="hright"><label class="on" title="While this is on, the thermostat's own programme is paused"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule</label><button type="button" class="btn primary" id="hSave">Save schedule</button></div>
     </div>
-    <label class="on"><input type="checkbox" id="hOn" ${heatDraft.on?"checked":""}> Use this schedule (the thermostat's own programme is paused while this is on)</label>
-    <div class="msg">${sc.on?`Schedule wants ${heat.wanted}° now. ${heatNext(sc)}`:"Schedule is off. The thermostat follows its own programme."}</div>
-    <div class="msg">Tap an hour, or drag across several, then pick a temperature.</div>
     <div class="blk"><h3>Weekdays, Monday to Friday</h3>${heatStrip("wd",isWe?-1:nowH)}</div>
     <div class="blk"><h3>Weekends, Saturday and Sunday</h3>${heatStrip("we",isWe?nowH:-1)}</div>
-    <div class="hrow"><button type="button" class="btn primary" id="hSave">Save schedule</button></div>
+    <div class="msg">Tap an hour, or drag across several, then pick a temperature. ${sc.on?"The thermostat's own programme is paused while the schedule is on.":"Schedule is off, so the thermostat follows its own programme."}</div>
     <div class="msg" id="hLast">${heat.last?(heat.last.error?`Last check ${hhmm(new Date(heat.last.at))} failed: ${heat.last.error}`:heat.last.skipped?`Last check ${hhmm(new Date(heat.last.at))}: ${heat.last.skipped}`:`Last check ${hhmm(new Date(heat.last.at))}: wanted ${heat.last.want}°, thermostat was ${heat.last.had}°${heat.last.sent&&heat.last.sent.length?", sent an update":", no change needed"}`):"The 5-minute timer hasn't run yet."}</div>
     <div class="msg ${heatErr?"err":""}" id="hMsg" aria-live="polite">${heatMsg}</div>`;
   heatWire(el, tgt);
@@ -1740,7 +1739,7 @@ setView(HASH.includes("energy") ? "energy" : "today");
 refreshWx();
 refresh();
 /* ---------- self-update: reload when a newer version of this page has been published ---------- */
-const BUILD="20261214-1430";
+const BUILD="20261214-1445";
 (function(){
   if(location.protocol==="file:") return;
   async function check(){
