@@ -1399,7 +1399,7 @@ function heatCol(c){ const p=Math.min(1,Math.max(0,(c-10)/15)); return p<.6?mixc
 const heatH=c=>10+Math.min(1,Math.max(0,(c-10)/15))*46;
 function heatCell(c,h,key,nowH){ return `<div class="cell${h===nowH?" cur":""}" data-k="${key}" data-h="${h}"><i style="height:${heatH(c)}px;background:${heatCol(c)}"></i><span>${c}</span></div>`; }
 function heatStrip(key,nowH){
-  const ax=Array.from({length:24},(_,h)=>`<span>${h%6===0?t12(String(h).padStart(2,"0")+":00"):""}</span>`).join("");
+  const ax=Array.from({length:24},(_,h)=>`<span>${h%3===0?t12(String(h).padStart(2,"0")+":00"):""}</span>`).join("");
   return `<div class="strip" data-k="${key}">${heatSlots[key].map((c,h)=>heatCell(c,h,key,nowH)).join("")}</div><div class="axis">${ax}</div>`;
 }
 function heatClosePick(){ const p=document.getElementById("tpop"); if(p) p.remove(); document.querySelectorAll(".heatc .cell.sel").forEach(c=>c.classList.remove("sel")); }
@@ -1740,7 +1740,7 @@ setView(HASH.includes("energy") ? "energy" : "today");
 refreshWx();
 refresh();
 /* ---------- self-update: reload when a newer version of this page has been published ---------- */
-const BUILD="20261214-1352";
+const BUILD="20261214-1430";
 (function(){
   if(location.protocol==="file:") return;
   async function check(){
